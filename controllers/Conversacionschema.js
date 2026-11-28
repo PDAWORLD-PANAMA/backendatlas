@@ -9,8 +9,6 @@ const mensajeSchema = new mongoose.Schema({
   leido: { type: Boolean, default: false }
 });
 
-const mongoose = require('mongoose');
-
 const ConversacionSchema = new mongoose.Schema({
     telefono: { type: String, required: true, unique: true, index: true },
     clienteId: { type: String, index: true },
