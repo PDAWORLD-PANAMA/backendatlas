@@ -8768,21 +8768,6 @@ app.use((err, req, res, next) => {
     });
 });
 
-// ============================================================================
-// 🔹 AUTO-CONEXIÓN WHATSAPP AL INICIAR
-// ============================================================================
-const whatsappService = require('./controllers/whatsappService');
-(async () => {
-    try {
-        console.log('🔄 Intentando conectar WhatsApp automáticamente...');
-        await whatsappService.whatsappService.connect();
-        console.log('✅ WhatsApp conectado automáticamente');
-    } catch (error) {
-        console.error('❌ Error conectando WhatsApp automáticamente:', error.message);
-    }
-})();
-
-
 const PORT = process.env.PORT || 3000;
 // ============================================================================
 // 🔹 AUTO-CONEXIÓN WHATSAPP AL INICIAR EL SERVIDOR
