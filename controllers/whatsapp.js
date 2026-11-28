@@ -1,16 +1,19 @@
 const path = require('path');
 const QRCode = require('qrcode');
 
-// ✅ CORRECCIÓN CLAVE: Desestructuramos correctamente el objeto exportado
+// 1. Importar el servicio y el middleware de Multer
+// (Asumiendo que en whatsappService.js exportas un objeto con { whatsappService, uploadMiddleware })
 const { whatsappService, uploadMiddleware } = require('./whatsappService');
-
-const Conversacion = require('./Conversacionschema');
-const QuickReply = require('./QuickReplyschema');
-
-// Usamos el middleware extraído
 const upload = uploadMiddleware;
 
+// 2. Importar los modelos de Mongoose (Ajusta las rutas si están en la misma carpeta controllers)
+const Conversacion = require('./Conversacionschema');
+const QuickReply = require('./QuickReplyschema');
+// ============================================================================
+// 🔹 EXPORTAMOS UNA FUNCIÓN QUE RECIBE `app` Y REGISTRA LAS RUTAS
+// ============================================================================
 module.exports = function(app) {
+
     // ------------------------------------------------------------------------
     // CONEXIÓN Y ESTADO
     // ------------------------------------------------------------------------
@@ -111,9 +114,7 @@ module.exports = function(app) {
             const imagePath = req.file.path;
             await whatsappService.enviarImagen(telefono, imagePath, caption || '');
             let conversacion = await Conversacion.findOne({ telefono });
-            if (!conversacion) {
-                conversacion = new Conversacion({ telefono });
-            }
+            if (!conversacion) conversacion = new Conversacion({ telefono });
             conversacion.mensajes.push({
                 de: 'vendedor',
                 texto: caption || '',
@@ -229,25 +230,17 @@ module.exports = function(app) {
         } catch (error) {
             res.status(500).json({ success: false, message: error.message });
         }
-    }); 
+    });
 
-        // ------------------------------------------------------------------------
-    // 🔹 RESET AUTENTICACIÓN (eliminar auth_info para nuevo escaneo QR)
+    // ------------------------------------------------------------------------
+    // 🔹 RESET AUTENTICACIÓN (para forzar nuevo escaneo de QR)
     // ------------------------------------------------------------------------
     app.delete('/api/whatsapp/auth', async (req, res) => {
         try {
-            console.log('🔄 [ENDPOINT] Solicitud de reseteo de autenticación recibida');
             const result = await whatsappService.resetAuth();
-            res.json({ 
-                success: true, 
-                message: '✅ Autenticación reseteada. Ahora puedes escanear un nuevo código QR.' 
-            });
+            res.json({ success: true, message: 'Autenticación reseteada. Escanea el nuevo QR.' });
         } catch (error) {
-            console.error('❌ [ENDPOINT] Error reseteando autenticación:', error);
-            res.status(500).json({ 
-                success: false, 
-                message: 'Error al resetear autenticación: ' + error.message 
-            });
+            res.status(500).json({ success: false, message: error.message });
         }
     });
 

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const quickReplySchema = new mongoose.Schema({
+const QuickReplySchema = new mongoose.Schema({
   vendedorId: { type: String, required: true, index: true },
   titulo: { type: String, required: true },
   mensaje: { type: String, required: true },
@@ -8,4 +8,4 @@ const quickReplySchema = new mongoose.Schema({
   usoCount: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now }
 }); 
-module.exports = mongoose.model('quickReplySchemaRegistro',quickReplySchema);
+module.exports = mongoose.model('QuickReply', QuickReplySchema);

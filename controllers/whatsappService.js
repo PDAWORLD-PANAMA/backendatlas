@@ -5,9 +5,9 @@ const fs = require('fs');
 const multer = require('multer');
 // const sharp = require('sharp'); // Keep if you plan to process images later
 
-const Conversacion = require('../controllers/Conversacionschema');
-const Cliente = require('../controllers/Clienteschema');
-const InventoryItem = require('../controllers/InventoryItemschema');
+const Conversacion = require('./Conversacionschema');
+const Cliente = require('./Clienteschema');
+const InventoryItem = require('./InventoryItemschema');
 
 // Optional: Uncomment when you create the firebaseService file
 // const firebaseService = require('../services/firebaseService');

@@ -8738,6 +8738,75 @@ app.get('/api/ventas/formapago/:codigo', async (req, res) => {
 });
 
 // ============================================================================
+// 🔥 INICIALIZACIÓN DEL SERVIDOR
+// ============================================================================
+// ============================================================================
+// 🔹 RUTAS: WHATSAPP ARM
+// ============================================================================
+const whatsappController = require('./controllers/whatsapp');
+whatsappController(app);  // ✅ Esto inyecta 'app' y registra las rutas
+
+// ============================================================================
+// 🔹 CATCH-ALL 404 (Debe ir ANTES del manejador de errores 500)
+// ============================================================================
+app.use((req, res) => {
+    res.status(404).json({ 
+        success: false, 
+        message: `Endpoint no encontrado: ${req.method} ${req.originalUrl}` 
+    });
+});
+
+// ============================================================================
+// 🔹 MANEJADOR DE ERRORES GLOBALES (Debe ser el ÚLTIMO middleware)
+// ============================================================================
+app.use((err, req, res, next) => {
+    console.error("❌ Error no manejado:", err);
+    res.status(500).json({
+        success: false,
+        message: "Error interno del servidor",
+        error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
+});
+
+// ============================================================================
+// 🔹 AUTO-CONEXIÓN WHATSAPP AL INICIAR
+// ============================================================================
+const whatsappService = require('./controllers/whatsappService');
+(async () => {
+    try {
+        console.log('🔄 Intentando conectar WhatsApp automáticamente...');
+        await whatsappService.whatsappService.connect();
+        console.log('✅ WhatsApp conectado automáticamente');
+    } catch (error) {
+        console.error('❌ Error conectando WhatsApp automáticamente:', error.message);
+    }
+})();
+
+
+const PORT = process.env.PORT || 3000;
+// ============================================================================
+// 🔹 AUTO-CONEXIÓN WHATSAPP AL INICIAR EL SERVIDOR
+// ============================================================================
+const whatsappService = require('./controllers/whatsappService');
+
+// Intentar conectar automáticamente al iniciar
+(async () => {
+    try {
+        console.log('🔄 Intentando conectar WhatsApp automáticamente...');
+        await whatsappService.whatsappService.connect();
+        console.log('✅ WhatsApp conectado automáticamente');
+    } catch (error) {
+        console.error('❌ Error conectando WhatsApp automáticamente:', error.message);
+        console.log('⚠️ Deberás conectar manualmente desde la app Android');
+    }
+})();
+app.listen(PORT, () => {
+  console.log(`🚀 Servidor corriendo en puerto ${PORT}`);
+  console.log(`📡 Endpoints activos: /api/health, /api/dashboard, /api/empresa, /api/inventarios/categorias`);
+});
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+// ============================================================================
 // 🔹 HELPER: FORMATO DE FECHA ESTRICTO PARA PANAMÁ (UTC-5) - VERSIÓN INFALIBLE
 // ============================================================================
 function getPanamaISODate(dateInput = new Date()) {
@@ -8848,46 +8917,7 @@ async function actualizarTotalesCabecera(nocotiza) {
   }
 }
 
-// ============================================================================
-// 🔥 INICIALIZACIÓN DEL SERVIDOR
-// ============================================================================
-app.use((req, res) => {
-  res.status(404).json({ success: false, message: `Endpoint no encontrado: ${req.method} ${req.originalUrl}` });
-});
-
-app.use((err, req, res, next) => {
-  console.error("❌ Error no manejado:", err);
-  res.status(500).json({
-    success: false,
-    message: "Error interno del servidor",
-    error: process.env.NODE_ENV === 'development' ? err.message : undefined
-  });
-});
-
-
-
-const PORT = process.env.PORT || 3000;
-// ============================================================================
-// 🔹 AUTO-CONEXIÓN WHATSAPP AL INICIAR EL SERVIDOR
-// ============================================================================
-const whatsappService = require('./controllers/whatsappService');
-
-// Intentar conectar automáticamente al iniciar
-(async () => {
-    try {
-        console.log('🔄 Intentando conectar WhatsApp automáticamente...');
-        await whatsappService.whatsappService.connect();
-        console.log('✅ WhatsApp conectado automáticamente');
-    } catch (error) {
-        console.error('❌ Error conectando WhatsApp automáticamente:', error.message);
-        console.log('⚠️ Deberás conectar manualmente desde la app Android');
-    }
-})();
-app.listen(PORT, () => {
-  console.log(`🚀 Servidor corriendo en puerto ${PORT}`);
-  console.log(`📡 Endpoints activos: /api/health, /api/dashboard, /api/empresa, /api/inventarios/categorias`);
-});
-//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%
     function formatDate(date) {
         var d = new Date(date),
                 month = '' + (d.getMonth() + 1),
