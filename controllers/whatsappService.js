@@ -115,24 +115,29 @@ class WhatsAppService {
       });
 
       // ✅ LISTENER DE MENSAJES LIMPIO Y SIN DUPLICADOS
-      this.sock.ev.on('messages.upsert', async (m) => {
-        if (m.type === 'notify' && m.messages[0]) {
-          const msg = m.messages[0];
-          console.log('📥 [BAILEYS] messages.upsert event recibido');
-          
-          if (!msg.message) {
-            console.log('⚠️ [BAILEYS] Mensaje sin contenido (ej. reacción, estado), ignorando');
-            return;
-          }
-          if (msg.key.fromMe) {
-            console.log('⚠️ [BAILEYS] Mensaje propio (fromMe: true), ignorando. Usa OTRO número para probar.');
-            return;
-          }
-          
-          console.log('✅ [BAILEYS] Procesando mensaje entrante de:', msg.key.remoteJid);
-          await this.handleIncomingMessage(msg);
+         // Handle incoming messages
+    this.sock.ev.on('messages.upsert', async (m) => {
+      if (m.type === 'notify' && m.messages[0]) {
+        const msg = m.messages[0];
+        console.log('📥 [BAILEYS] messages.upsert event recibido');
+        
+        if (!msg.message) {
+          console.log('⚠️ [BAILEYS] Mensaje sin contenido (ej. reacción, estado), ignorando');
+          return;
         }
-      });
+        
+        // ✅ NUEVO: Imprime el número del remitente y el estado de fromMe
+        console.log(`🔍 [DEBUG] Remitente: ${msg.key.remoteJid} | fromMe: ${msg.key.fromMe}`);
+
+        if (msg.key.fromMe) {
+          console.log('⚠️ [BAILEYS] Mensaje propio (fromMe: true). El mensaje fue ENVIADO por la cuenta vinculada, no recibido. Ignorando.');
+          return;
+        }
+        
+        console.log('✅ [BAILEYS] Procesando mensaje entrante de un cliente real...');
+        await this.handleIncomingMessage(msg);
+      }
+    });
 
       // ✅ PRESENCE UPDATE (Typing indicator)
       this.sock.ev.on('presence.update', async ({ id, presences }) => {
