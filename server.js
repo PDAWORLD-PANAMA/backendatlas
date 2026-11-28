@@ -8901,8 +8901,6 @@ async function actualizarTotalesCabecera(nocotiza) {
     console.error('❌ Error en actualizarTotalesCabecera:', error);
   }
 }
-
-%%
     function formatDate(date) {
         var d = new Date(date),
                 month = '' + (d.getMonth() + 1),
