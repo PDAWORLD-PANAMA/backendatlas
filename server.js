@@ -26,8 +26,8 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // ============================================================================
 // 🔹 RUTAS: WHATSAPP ARM (registradas directamente en app)
 // ============================================================================
-const whatsappController = require('./controllers/whatsapp');
-whatsappController(app);  // ← Esto registra todas las rutas /api/whatsapp/* 
+// const whatsappController = require('./controllers/whatsapp');
+// whatsappController(app);  // ← Esto registra todas las rutas /api/whatsapp/* 
 
 app.use((err, req, res, next) => {
     console.error("❌ Error no manejado:", err);
