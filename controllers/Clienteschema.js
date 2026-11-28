@@ -1,6 +1,6 @@
 const mongoose = require('mongoose'); 
 
-const SucursalSchema = require('./Sucursalschema');
+const SucursalRegistro = require('./Sucursalschema');
 
 const SchemadelCliente = new mongoose.Schema({
   idcliente: { type: String },
@@ -43,7 +43,7 @@ const SchemadelCliente = new mongoose.Schema({
   latgps: { type: String },
   lnggps: { type: String},
   webdireccion : { type: String},
- sucursales: [SucursalSchema] 
+ sucursales: [SucursalRegistro] 
 
   // The GeoJSON field for Google Maps
  
