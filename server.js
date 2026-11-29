@@ -5565,7 +5565,7 @@ console.log(" Almacenar las variables de la factura electronica a enviar ");
         let feemailprt = factura.correocliefe || '';
         
         // Reemplazo de variable global gcorreo2
-        if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
+    
         let fenundocfiscal = factura.nofactura;
         var fetiempopago = "1";
         var feubicacion = "8-8-6"; var feprovincia = "PANAMA"; var fedistrito = "PANAMA"; var fecorregimiento = "BETHANIA";
@@ -6504,8 +6504,6 @@ console.log(`🔍 [Paso 6] Creando xml para enviar a the factory `);
      let feemailprt = factura.correocliefe;
      var fetiempopago = "2";
      let fefechaemision = factura.fechaemision;
-     if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
-
      let fenundocfiscal = nocredito;
      var fetiempopago = "";
      var condicionventatmp = factura.condiciones;
@@ -7218,9 +7216,6 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         let ferazonsocialprt = factura.razonsocial || '';
         let fedireccionprt = factura.direccioncontribuyente || 'PANAMA';
         let feemailprt = factura.correocliefe;
-
-        if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
-
         let fenundocfiscal = nodebito;
         var fetiempopago = "";
         var condicionventatmp = factura.condiciones;
@@ -9228,7 +9223,6 @@ const today = new Date().toISOString().slice(0, 10);
         let feemailprt = factura.correocliefe || '';
         
         // Reemplazo de variable global gcorreo2
-        if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
         let fenundocfiscal = factura.nofactura;
         var fetiempopago = "";
         var condicionventatmp = factura.condiciones; 
