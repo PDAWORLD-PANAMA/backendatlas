@@ -3,7 +3,7 @@ const pino = require('pino');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
-
+const mongoose = require('mongoose'); // 👈 AGREGA ESTA LÍNEA
 const Conversacion = require('./Conversacionschema');
 const Cliente = require('./Clienteschema');
 const InventoryItem = require('./InventoryItemschema');
@@ -295,18 +295,38 @@ class WhatsAppService {
     }
 
     // 3. UBICACIÓN
-    if (texto.includes('ubicacion') || texto.includes('direccion') || texto.includes('donde') || texto.includes('queda') || texto.includes('localizacion')) {
-      return `📍 *Nuestra Ubicación*:\n\n🏢 ERP Bipymes, Sede Matriz\n🗺️ Calle 50, Edificio Business Park, Piso 3, Ciudad de Panamá\n\n🔗 Ver en Google Maps:\nhttps://maps.google.com/?q=ERP+Bipymes+Panama\n\n¿Necesitas indicaciones para llegar?`;
-    }
+      if (texto.includes('ubicacion') || texto.includes('direccion') || texto.includes('donde') || texto.includes('queda') || texto.includes('localizacion')) {
+      try {
+        // Obtenemos el modelo que ya registraste en server.js
+        const EmpresaConfig = mongoose.model('EmpresaConfig');
+        const empresa = await EmpresaConfig.findOne();
 
+        // Extraemos los datos con valores por defecto por si aún no se han configurado
+        const nombreEmpresa = empresa?.empresa || 'Nuestra Empresa';
+        const direccion1 = empresa?.dir1empresa || 'Dirección no configurada en el sistema';
+        const direccion2 = empresa?.dir2empresa ? `\n${empresa.dir2empresa}` : '';
+        const telefono = empresa?.telefonoempresa ? `\n📞 Teléfono: ${empresa.telefonoempresa}` : '';
+        const web = empresa?.webempresa ? `\n🌐 Web: ${empresa.webempresa}` : '';
+
+        // Creamos un enlace dinámico a Google Maps basado en la dirección guardada
+        const direccionParaMapa = encodeURIComponent(`${direccion1} ${direccion2}`);
+        const linkMapa = `https://www.google.com/maps/search/?api=1&query=${direccionParaMapa}`;
+
+        return `📍 *Nuestra Ubicación*:\n\n🏢 *${nombreEmpresa}*\n🗺️ ${direccion1}${direccion2}${telefono}${web}\n\n🔗 Ver en Google Maps:\n${linkMapa}\n\n¿Necesitas indicaciones para llegar?`;
+        
+      } catch (error) {
+        console.error('❌ Error al obtener datos de la empresa para ubicación:', error);
+        // Fallback por si hay un error de base de datos
+        return `📍 *Nuestra Ubicación*:\n\n🏢 ERP Bipymes\n🗺️ Dirección no disponible en este momento.\n\nPor favor, intenta de nuevo más tarde o contacta a soporte.`;
+      }
+    }
     // 4. MÉTODOS DE PAGO
     if (texto.includes('pago') || texto.includes('tarjeta') || texto.includes('efectivo') || texto.includes('transferencia') || texto.includes('yappy') || texto.includes('como pago')) {
       return `💳 *Métodos de Pago Aceptados*:\n\n✅ Efectivo (Balboas y Dólares)\n✅ Tarjetas de Crédito/Débito (Visa, Mastercard)\n✅ Yappy\n✅ Transferencia Bancaria (Banco General, BAC, Banistmo)\n✅ Cheque certificado\n\n📝 *Nota*: Para pagos por transferencia, envía el comprobante por este medio para procesar tu pedido.`;
     }
 
-    // 5. COTIZACIONES - INICIAR FLUJO CONVERSACIONAL
+       // 5. COTIZACIONES - INICIAR FLUJO CONVERSACIONAL
     if (texto.includes('cotizacion') || texto.includes('cotizar') || texto.includes('presupuesto') || texto.includes('precio formal') || texto.includes('oferta')) {
-      // Iniciar el flujo conversacional
       conversacion.metadata = conversacion.metadata || {};
       conversacion.metadata.flujoCotizacion = {
         activo: true,
@@ -315,15 +335,15 @@ class WhatsAppService {
           empresa: '',
           persona: '',
           correo: '',
-          whatsapp: ''
+          whatsapp: '',
+          productos: '' // ✅ NUEVO: Campo para los productos
         },
         fechaInicio: new Date()
       };
       await conversacion.save();
 
-      return `📋 *¡Perfecto! Vamos a preparar tu cotización formal.*\n\nPara generarla correctamente, necesito algunos datos:\n\n*Paso 1 de 4:* 🏢 ¿Cuál es el *nombre de tu empresa*?\n\n(Escribe el nombre completo o "Consumidor Final" si es personal)`;
+      return `📋 *¡Perfecto! Vamos a preparar tu cotización formal.*\n\nPara generarla correctamente, necesito algunos datos:\n\n*Paso 1 de 5:* 🏢 ¿Cuál es el *nombre de tu empresa*?\n\n(Escribe el nombre completo o "Consumidor Final" si es personal)`;
     }
-
     // 6. CONSULTA DE PRECIOS O PRODUCTOS
     if (texto.includes('precio') || texto.includes('cuanto') || texto.includes('cuesta') || texto.includes('valor') || texto.includes('disponible') || texto.includes('tienen') || texto.includes('tenes')) {
       const producto = await this.buscarProducto(texto);
@@ -365,7 +385,7 @@ class WhatsAppService {
   // ============================================================================
   // 🔄 FLUJO CONVERSACIONAL: Procesa los pasos de la cotización
   // ============================================================================
-  async procesarFlujoCotizacion(conversacion, mensaje) {
+   async procesarFlujoCotizacion(conversacion, mensaje) {
     const flujo = conversacion.metadata.flujoCotizacion;
     const texto = mensaje.trim();
 
@@ -386,13 +406,13 @@ class WhatsAppService {
         flujo.datos.empresa = texto.toUpperCase();
         flujo.paso = 2;
         await conversacion.save();
-        return `✅ *Empresa:* ${flujo.datos.empresa}\n\n*Paso 2 de 4:* 👤 ¿Cuál es tu *nombre completo*?`;
+        return `✅ *Empresa:* ${flujo.datos.empresa}\n\n*Paso 2 de 5:* 👤 ¿Cuál es tu *nombre completo*?`;
 
       case 2: // Nombre de la persona
         flujo.datos.persona = texto.toUpperCase();
         flujo.paso = 3;
         await conversacion.save();
-        return `✅ *Persona:* ${flujo.datos.persona}\n\n*Paso 3 de 4:* 📧 ¿Cuál es tu *correo electrónico*?`;
+        return `✅ *Persona:* ${flujo.datos.persona}\n\n*Paso 3 de 5:* 📧 ¿Cuál es tu *correo electrónico*?`;
 
       case 3: // Correo electrónico
         // Validación básica de correo
@@ -403,7 +423,7 @@ class WhatsAppService {
         flujo.datos.correo = texto.toLowerCase();
         flujo.paso = 4;
         await conversacion.save();
-        return `✅ *Correo:* ${flujo.datos.correo}\n\n*Paso 4 de 4:* 📱 Confirma tu *número de WhatsApp* (con código de país, ej: 50760000000)`;
+        return `✅ *Correo:* ${flujo.datos.correo}\n\n*Paso 4 de 5:* 📱 Confirma tu *número de WhatsApp* (con código de país, ej: 50760000000)`;
 
       case 4: // WhatsApp
         // Validación básica: solo números y mínimo 8 dígitos
@@ -412,7 +432,17 @@ class WhatsAppService {
           return `⚠️ El número de WhatsApp no parece válido. Ingresa solo números con código de país (ej: 50760000000)`;
         }
         flujo.datos.whatsapp = whatsappLimpio;
-        flujo.paso = 5; // Completado
+        flujo.paso = 5; // Avanzamos al paso de productos
+        await conversacion.save();
+        return `✅ *WhatsApp:* ${flujo.datos.whatsapp}\n\n*Paso 5 de 5:* 📦 ¿Qué *productos o cantidades* necesitas cotizar?\n\n💡 *Puedes escribirlo libremente.* \nEj: "5 martillos, 2 taladros DeWalt y el código FERR-001"`;
+
+      case 5: // Productos a cotizar
+        if (texto.length < 5) {
+          return `⚠️ Por favor, describe al menos brevemente qué productos necesitas cotizar para poder ayudarte.`;
+        }
+        // ✅ AQUÍ SE GUARDA EXACTAMENTE LO QUE EL CLIENTE ESCRIBIÓ
+        flujo.datos.productos = texto.trim();
+        flujo.paso = 6; // Flujo completado
         flujo.fechaCompletado = new Date();
         await conversacion.save();
 
@@ -435,10 +465,9 @@ class WhatsAppService {
 
     // Marcar la conversación como "atendido" para que el vendedor la priorice
     conversacion.estado = 'atendido';
-
+    await conversacion.save();
     // Mensaje de confirmación para el cliente
-    const mensajeConfirmacion = `✅ *¡Cotización Registrada Exitosamente!*\n\n📋 *Resumen de tus datos:*\n🏢 Empresa: ${datos.empresa}\n👤 Persona: ${datos.persona}\n📧 Correo: ${datos.correo}\n📱 WhatsApp: ${datos.whatsapp}\n\n🎯 Tu solicitud ha sido enviada a *${vendedor}*, quien te contactará en las próximas *2 horas hábiles* con tu cotización formal.\n\n¡Gracias por confiar en nosotros! 🙏\n\n¿Hay algo más en lo que pueda ayudarte?`;
-
+    const mensajeConfirmacion = `✅ *¡Cotización Registrada Exitosamente!*\n\n📋 *Resumen de tus datos:*\n🏢 Empresa: ${datos.empresa}\n👤 Persona: ${datos.persona}\n📧 Correo: ${datos.correo}\n📱 WhatsApp: ${datos.whatsapp}\n\n🎯 Tu solicitud ha sido enviada a *${vendedor}*, quien te contactará en las próximas *2 horas hábiles* con tu cotización formal.\n\n¡Gracias por confiar en nosotros! 🙏\n\n¿Hay algo más en lo que pueda ayudarte?`; 
     return mensajeConfirmacion;
   }
 
