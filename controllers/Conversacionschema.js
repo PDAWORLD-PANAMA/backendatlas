@@ -26,9 +26,21 @@ const ConversacionSchema = new mongoose.Schema({
     ultimoMensaje: { type: Date, default: Date.now },
     vendedorFcmToken: { type: String, default: null },
     metadata: {
-        clienteEscribiendo: { type: Boolean, default: false },
-        ultimoTyping: { type: Date, default: null }
+    clienteEscribiendo: { type: Boolean, default: false },
+    ultimoTyping: { type: Date, default: null },
+    flujoCotizacion: {
+        activo: { type: Boolean, default: false },
+        paso: { type: Number, default: 0 },
+        datos: {
+            empresa: { type: String, default: '' },
+            persona: { type: String, default: '' },
+            correo: { type: String, default: '' },
+            whatsapp: { type: String, default: '' }
+        },
+        fechaInicio: { type: Date },
+        fechaCompletado: { type: Date }
     }
+}
 }, { timestamps: true });
 
 // ✅ CORRECCIÓN: Exportar el MODELO, no el Schema

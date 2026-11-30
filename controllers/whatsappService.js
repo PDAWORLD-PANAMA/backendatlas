@@ -1,48 +1,41 @@
 const { makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const path = require('path');
-const fs = require('fs'); 
+const fs = require('fs');
 const multer = require('multer');
-// const sharp = require('sharp'); // Keep if you plan to process images later
 
 const Conversacion = require('./Conversacionschema');
 const Cliente = require('./Clienteschema');
 const InventoryItem = require('./InventoryItemschema');
-
-// Optional: Uncomment when you create the firebaseService file
-// const firebaseService = require('../services/firebaseService');
 
 class WhatsAppService {
   constructor() {
     this.sock = null;
     this.qrCode = null;
     this.connected = false;
+    this.connecting = false;
     this.authFolder = path.join(__dirname, '../auth_info');
-    
-    // Create auth folder if not exists
+
     if (!fs.existsSync(this.authFolder)) {
       fs.mkdirSync(this.authFolder, { recursive: true });
     }
 
-    // ✅ FIX 3: Move multer config inside constructor so it's attached to the instance
     const uploadDir = path.join(__dirname, '../uploads/media');
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
     }
 
     this.storage = multer.diskStorage({
-      destination: (req, file, cb) => {
-        cb(null, uploadDir);
-      },
+      destination: (req, file, cb) => cb(null, uploadDir),
       filename: (req, file, cb) => {
         const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
         cb(null, uniqueName);
       }
     });
 
-    this.upload = multer({ 
+    this.upload = multer({
       storage: this.storage,
-      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
+      limits: { fileSize: 10 * 1024 * 1024 },
       fileFilter: (req, file, cb) => {
         const allowedTypes = /jpeg|jpg|png|gif|webp|mp3|wav|ogg|m4a/;
         const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
@@ -54,7 +47,6 @@ class WhatsAppService {
   }
 
   async connect() {
-    // Evitar múltiples intentos de conexión simultáneos
     if (this.connecting) {
       console.log('⚠️ [BAILEYS] Ya se está intentando conectar, esperando...');
       return;
@@ -69,7 +61,6 @@ class WhatsAppService {
         printQRInTerminal: true,
         logger: pino({ level: 'silent' }),
         browser: ['ERP BIPYMES', 'Chrome', '10.0'],
-        // ✅ OPTIMIZACIONES CRÍTICAS PARA RENDER (Evita caídas por memoria)
         syncFullHistory: false,
         markOnlineOnConnect: false,
         defaultQueryTimeoutMs: 30000
@@ -98,15 +89,15 @@ class WhatsAppService {
           this.connecting = false;
           const statusCode = lastDisconnect?.error?.output?.statusCode;
           console.log('❌ WhatsApp closed. Reason code:', statusCode);
-          
+
           if (statusCode === DisconnectReason.loggedOut) {
             console.log('❌ Logged out. Deleting auth_info folder...');
             fs.rmSync(this.authFolder, { recursive: true, force: true });
             setTimeout(() => this.connect(), 3000);
           } else if (statusCode === DisconnectReason.connectionReplaced) {
-             console.log('❌ Connection replaced (otro dispositivo inició sesión). Deleting auth...');
-             fs.rmSync(this.authFolder, { recursive: true, force: true });
-             setTimeout(() => this.connect(), 3000);
+            console.log('❌ Connection replaced. Deleting auth...');
+            fs.rmSync(this.authFolder, { recursive: true, force: true });
+            setTimeout(() => this.connect(), 3000);
           } else {
             console.log('🔄 Reconnecting in 3 seconds...');
             setTimeout(() => this.connect(), 3000);
@@ -114,36 +105,32 @@ class WhatsAppService {
         }
       });
 
-      // ✅ LISTENER DE MENSAJES LIMPIO Y SIN DUPLICADOS
-         // Handle incoming messages
-    this.sock.ev.on('messages.upsert', async (m) => {
-      if (m.type === 'notify' && m.messages[0]) {
-        const msg = m.messages[0];
-        console.log('📥 [BAILEYS] messages.upsert event recibido');
-        
-        if (!msg.message) {
-          console.log('⚠️ [BAILEYS] Mensaje sin contenido (ej. reacción, estado), ignorando');
-          return;
-        }
-        
-        // ✅ NUEVO: Imprime el número del remitente y el estado de fromMe
-        console.log(`🔍 [DEBUG] Remitente: ${msg.key.remoteJid} | fromMe: ${msg.key.fromMe}`);
+      this.sock.ev.on('messages.upsert', async (m) => {
+        if (m.type === 'notify' && m.messages[0]) {
+          const msg = m.messages[0];
+          console.log('📥 [BAILEYS] messages.upsert event recibido');
 
-        if (msg.key.fromMe) {
-          console.log('⚠️ [BAILEYS] Mensaje propio (fromMe: true). El mensaje fue ENVIADO por la cuenta vinculada, no recibido. Ignorando.');
-          return;
-        }
-        
-        console.log('✅ [BAILEYS] Procesando mensaje entrante de un cliente real...');
-        await this.handleIncomingMessage(msg);
-      }
-    });
+          if (!msg.message) {
+            console.log('⚠️ [BAILEYS] Mensaje sin contenido, ignorando');
+            return;
+          }
 
-      // ✅ PRESENCE UPDATE (Typing indicator)
+          console.log(`🔍 [DEBUG] Remitente: ${msg.key.remoteJid} | fromMe: ${msg.key.fromMe}`);
+
+          if (msg.key.fromMe) {
+            console.log('⚠️ [BAILEYS] Mensaje propio, ignorando');
+            return;
+          }
+
+          console.log('✅ [BAILEYS] Procesando mensaje entrante...');
+          await this.handleIncomingMessage(msg);
+        }
+      });
+
       this.sock.ev.on('presence.update', async ({ id, presences }) => {
         const numeroLimpio = id.split('@')[0];
         const presence = presences[id]?.type;
-        
+
         if (presence === 'composing') {
           await Conversacion.updateOne(
             { telefono: numeroLimpio },
@@ -164,29 +151,22 @@ class WhatsAppService {
   }
 
   async enviarImagen(numero, imagePath, caption = '') {
-    if (!this.connected || !this.sock) {
-      throw new Error('WhatsApp not connected');
-    }
+    if (!this.connected || !this.sock) throw new Error('WhatsApp not connected');
     const jid = numero.includes('@') ? numero : `${numero}@s.whatsapp.net`;
-    await this.sock.sendMessage(jid, { 
-      image: { url: imagePath },
-      caption: caption
-    });
+    await this.sock.sendMessage(jid, { image: { url: imagePath }, caption });
     console.log(`✅ Image sent to ${numero}`);
   }
 
   async enviarAudio(numero, audioPath) {
-    if (!this.connected || !this.sock) {
-      throw new Error('WhatsApp not connected');
-    }
+    if (!this.connected || !this.sock) throw new Error('WhatsApp not connected');
     const jid = numero.includes('@') ? numero : `${numero}@s.whatsapp.net`;
-    await this.sock.sendMessage(jid, { 
+    await this.sock.sendMessage(jid, {
       audio: { url: audioPath },
       mimetype: 'audio/ogg; codecs=opus',
-      ptt: true // Voice note mode
+      ptt: true
     });
     console.log(`✅ Audio sent to ${numero}`);
-  } 
+  }
 
   async sendTypingStatus(numero, isTyping) {
     if (!this.connected || !this.sock) return;
@@ -199,15 +179,15 @@ class WhatsAppService {
   }
 
   async handleIncomingMessage(msg) {
-     console.log('🎯 [HANDLE] Iniciando handleIncomingMessage');
+    console.log('🎯 [HANDLE] Iniciando handleIncomingMessage');
     try {
-      const telefono = msg.key.remoteJid; 
+      const telefono = msg.key.remoteJid;
       const numeroLimpio = telefono.split('@')[0];
-      
+
       let texto = '';
       let tipo = 'texto';
       let mediaUrl = null;
-      
+
       if (msg.message.imageMessage) {
         tipo = 'imagen';
         texto = msg.message.imageMessage.caption || '';
@@ -216,16 +196,14 @@ class WhatsAppService {
         const filePath = path.join(__dirname, '../uploads/media', fileName);
         fs.writeFileSync(filePath, buffer);
         mediaUrl = `/uploads/media/${fileName}`;
-      } 
-      else if (msg.message.audioMessage) {
+      } else if (msg.message.audioMessage) {
         tipo = 'audio';
         const buffer = await this.sock.downloadMediaMessage(msg);
         const fileName = `${Date.now()}-client.ogg`;
         const filePath = path.join(__dirname, '../uploads/media', fileName);
         fs.writeFileSync(filePath, buffer);
         mediaUrl = `/uploads/media/${fileName}`;
-      }
-      else {
+      } else {
         texto = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
       }
 
@@ -233,11 +211,11 @@ class WhatsAppService {
 
       // 1. Find or create conversation
       let conversacion = await Conversacion.findOne({ telefono: numeroLimpio });
-      
+
       if (!conversacion) {
-        const cliente = await Cliente.findOne({ 
+        const cliente = await Cliente.findOne({
           $or: [
-            { telefono: numeroLimpio },
+            { telcliente: numeroLimpio },
             { celular: numeroLimpio }
           ]
         });
@@ -247,10 +225,14 @@ class WhatsAppService {
           clienteId: cliente?.idcliente || null,
           nombreCliente: cliente?.clientenombre || 'Cliente Nuevo',
           vendedorAsignado: cliente?.vendedorcliente || '',
-          estado: 'nuevo'
+          estado: 'nuevo',
+          metadata: {
+            clienteEscribiendo: false,
+            flujoCotizacion: null
+          }
         });
         await conversacion.save();
-      } 
+      }
 
       // 2. Save the message
       conversacion.mensajes.push({
@@ -262,37 +244,24 @@ class WhatsAppService {
       });
       conversacion.ultimoMensaje = new Date();
       conversacion.estado = 'activo';
-      await conversacion.save();
 
-      // 3. Generate automatic ARM response
+      // 3. 🔥 CRÍTICO: Verificar si hay un flujo de cotización activo
       const respuesta = await this.generarRespuestaARM(conversacion, texto);
-      
+
       if (respuesta) {
         await this.enviarMensaje(telefono, respuesta);
-        
         conversacion.mensajes.push({
           de: 'sistema',
           texto: respuesta,
           timestamp: new Date()
         });
-        await conversacion.save();
       }
 
-      // ✅ FIX 4: Removed 'mensaje.de' which was undefined. 
-      // Since this is handleIncomingMessage, it's always from 'cliente'.
+      await conversacion.save();
+
+      // 4. Notificación push (cuando firebase esté listo)
       if (conversacion.vendedorFcmToken) {
-        try {
-          // Uncomment when firebaseService is ready:
-          // await firebaseService.sendNotification(
-          //   conversacion.vendedorFcmToken,
-          //   `Nuevo mensaje de ${conversacion.nombreCliente}`,
-          //   texto.substring(0, 100),
-          //   { telefono: conversacion.telefono, tipo: 'nuevo_mensaje' }
-          // );
-          console.log('🔔 Push notification ready for token:', conversacion.vendedorFcmToken);
-        } catch (error) {
-          console.error('Error sending push:', error);
-        }
+        console.log('🔔 Push notification ready for token:', conversacion.vendedorFcmToken);
       }
 
     } catch (error) {
@@ -300,125 +269,272 @@ class WhatsAppService {
     }
   }
 
-  // 🧠 THE BRAIN: ARM Logic
+  // ============================================================================
+  // 🧠 EL CEREBRO: Lógica ARM con Flujo Conversacional
+  // ============================================================================
   async generarRespuestaARM(conversacion, mensaje) {
     const texto = mensaje.toLowerCase().trim();
-    const cliente = conversacion.clienteId 
+    const cliente = conversacion.clienteId
       ? await Cliente.findOne({ idcliente: conversacion.clienteId })
       : null;
+    const nombreCliente = cliente?.clientenombre || conversacion.nombreCliente || "Estimado cliente";
 
-    if (texto.match(/^(hola|buenos|buenas|hey|saludos)/)) {
-      const nombre = cliente?.clientenombre || conversacion.nombreCliente;
-      return `¡Hola ${nombre}! 👋 Soy el asistente virtual. ¿En qué puedo ayudarte hoy?\n\nPuedes preguntarme por:\n• Precios de productos\n• Estado de cotizaciones\n• Tu historial de compras\n• Hablar con tu vendedor`;
+    // 🔥 PASO 0: Verificar si hay un flujo de cotización activo
+    if (conversacion.metadata?.flujoCotizacion?.activo) {
+      return await this.procesarFlujoCotizacion(conversacion, mensaje);
     }
 
-    if (texto.includes('precio') || texto.includes('cuanto') || texto.includes('cuesta')) {
+    // 1. SALUDOS
+    if (texto.match(/^(hola|buenos|buenas|hey|saludos|hi|hello|buen día|buenas tardes|buenas noches)/)) {
+      return `¡Hola ${nombreCliente}! 👋 Soy el asistente virtual de ERP Bipymes. ¿En qué puedo ayudarte hoy?\n\nPuedo ayudarte con:\n• 💰 *Precios* de productos\n• 📋 *Cotizaciones* formales\n• 🕒 *Horario* de atención\n• 📍 *Ubicación* de la tienda\n• 💳 *Métodos de pago*\n\nO simplemente escribe tu pregunta.`;
+    }
+
+    // 2. HORARIO DE ATENCIÓN
+    if (texto.includes('horario') || texto.includes('hora') || texto.includes('abierto') || texto.includes('cierra') || texto.includes('atienden') || texto.includes('atencion')) {
+      return `🕒 *Nuestro Horario de Atención*:\n\n📅 Lunes a Viernes: 9:00 AM - 6:00 PM\n📅 Sábados: 9:00 AM - 1:00 PM\n📅 Domingos y Festivos: Cerrado\n\n¡Te esperamos! ¿Necesitas algo más?`;
+    }
+
+    // 3. UBICACIÓN
+    if (texto.includes('ubicacion') || texto.includes('direccion') || texto.includes('donde') || texto.includes('queda') || texto.includes('localizacion')) {
+      return `📍 *Nuestra Ubicación*:\n\n🏢 ERP Bipymes, Sede Matriz\n🗺️ Calle 50, Edificio Business Park, Piso 3, Ciudad de Panamá\n\n🔗 Ver en Google Maps:\nhttps://maps.google.com/?q=ERP+Bipymes+Panama\n\n¿Necesitas indicaciones para llegar?`;
+    }
+
+    // 4. MÉTODOS DE PAGO
+    if (texto.includes('pago') || texto.includes('tarjeta') || texto.includes('efectivo') || texto.includes('transferencia') || texto.includes('yappy') || texto.includes('como pago')) {
+      return `💳 *Métodos de Pago Aceptados*:\n\n✅ Efectivo (Balboas y Dólares)\n✅ Tarjetas de Crédito/Débito (Visa, Mastercard)\n✅ Yappy\n✅ Transferencia Bancaria (Banco General, BAC, Banistmo)\n✅ Cheque certificado\n\n📝 *Nota*: Para pagos por transferencia, envía el comprobante por este medio para procesar tu pedido.`;
+    }
+
+    // 5. COTIZACIONES - INICIAR FLUJO CONVERSACIONAL
+    if (texto.includes('cotizacion') || texto.includes('cotizar') || texto.includes('presupuesto') || texto.includes('precio formal') || texto.includes('oferta')) {
+      // Iniciar el flujo conversacional
+      conversacion.metadata = conversacion.metadata || {};
+      conversacion.metadata.flujoCotizacion = {
+        activo: true,
+        paso: 1,
+        datos: {
+          empresa: '',
+          persona: '',
+          correo: '',
+          whatsapp: ''
+        },
+        fechaInicio: new Date()
+      };
+      await conversacion.save();
+
+      return `📋 *¡Perfecto! Vamos a preparar tu cotización formal.*\n\nPara generarla correctamente, necesito algunos datos:\n\n*Paso 1 de 4:* 🏢 ¿Cuál es el *nombre de tu empresa*?\n\n(Escribe el nombre completo o "Consumidor Final" si es personal)`;
+    }
+
+    // 6. CONSULTA DE PRECIOS O PRODUCTOS
+    if (texto.includes('precio') || texto.includes('cuanto') || texto.includes('cuesta') || texto.includes('valor') || texto.includes('disponible') || texto.includes('tienen') || texto.includes('tenes')) {
       const producto = await this.buscarProducto(texto);
       if (producto) {
-        return `📦 *${producto.inventarioNombre}*\n💰 Precio: B/. ${producto.precio1.toFixed(2)}\n📊 Stock: ${producto.existenciaMin} unidades\n\n¿Te gustaría hacer una cotización?`;
+        const stockMsg = producto.cantidispo > 0
+          ? `✅ *Disponible*: ${producto.cantidispo} unidades`
+          : `❌ *Agotado* por el momento`;
+
+        return `📦 *${producto.inventarionombre}*\n💰 Precio: B/. ${producto.precio1.toFixed(2)}\n📊 ${stockMsg}\n\n¿Deseas una *cotización formal*? Responde "COTIZAR" y te guiaré en el proceso.`;
       }
-      return '¿Qué producto estás buscando? Dime el nombre o código y te paso el precio.';
+      return `🔍 No encontré ese producto en mi inventario. ¿Podrías decirme el *nombre exacto* o el *código* del producto?\n\nEjemplo: "precio del martillo Stanley" o "código FERR-001"`;
     }
 
-    if (texto.includes('cotizacion') || texto.includes('estado')) {
-      if (cliente) {
-        return `📋 Hola ${cliente.clientenombre}, para revisar el estado de tu cotización, tu vendedor asignado (${conversacion.vendedorAsignado || 'el equipo'}) te contactará en breve con los detalles actualizados.`;
-      }
-      return 'Para revisar cotizaciones necesito identificar tu cuenta. ¿Me puedes confirmar tu número de cliente o RUC?';
-    }
-
-    if (texto.includes('vendedor') || texto.includes('humano') || texto.includes('persona')) {
+    // 7. SOLICITUD DE VENDEDOR HUMANO
+    if (texto.includes('vendedor') || texto.includes('humano') || texto.includes('persona') || texto.includes('ayuda') || texto.includes('asesor') || texto.includes('atencion humana')) {
       conversacion.estado = 'atendido';
       await conversacion.save();
-      return '✅ Perfecto, he notificado a tu vendedor asignado. Te contactará muy pronto. ¿Algo más en lo que pueda ayudarte mientras tanto?';
+
+      return `✅ Entendido, ${nombreCliente}. He notificado a tu vendedor asignado (${conversacion.vendedorAsignado || 'nuestro equipo'}). Te contactará por este medio en los próximos minutos.\n\n¿Hay algo más en lo que pueda ayudarte mientras tanto?`;
     }
 
-    if (texto.includes('catalogo') || texto.includes('productos')) {
-      return '📚 Nuestro catálogo completo está disponible. ¿Te interesa alguna categoría en particular?\n\n• Ferretería\n• Construcción\n• Herramientas\n• Eléctricos\n\nO dime qué producto específico buscas.';
+    // 8. CATÁLOGO GENERAL
+    if (texto.includes('catalogo') || texto.includes('productos') || texto.includes('inventario') || texto.includes('que venden')) {
+      return `📚 *Nuestras Categorías Principales*:\n\n🔹 Ferretería\n🔹 Construcción\n🔹 Herramientas Eléctricas\n🔹 Materiales de Acabado\n🔹 Eléctricos\n🔹 Plomería\n\nEscribe el nombre de lo que buscas (ej: "cemento", "taladro") y te daré el precio y existencia al instante.`;
     }
 
-    if (cliente) {
-      return `Gracias por tu mensaje, ${cliente.clientenombre}. He registrado tu consulta y tu vendedor asignado te responderá a la brevedad. ¿Hay algo urgente en lo que pueda ayudarte ahora?`;
+    // 9. CANCELAR FLUJO
+    if (texto.includes('cancelar') || texto.includes('salir') || texto.includes('no gracias') || texto.includes('menu')) {
+      conversacion.metadata = conversacion.metadata || {};
+      conversacion.metadata.flujoCotizacion = null;
+      await conversacion.save();
+      return `✅ Entendido. He cancelado el proceso. ¿En qué más puedo ayudarte?`;
     }
 
-    return 'Gracias por contactarnos. Un asesor te atenderá en breve. Mientras tanto, ¿puedes indicarme qué necesitas?';
+    // 10. RESPUESTA POR DEFECTO
+    return `Gracias por tu mensaje, ${nombreCliente}. 👋\n\nPuedo ayudarte con:\n• 💰 *Precios* de productos\n• 📋 *Cotizaciones* formales\n• 🕒 *Horarios* y ubicación\n• 💳 *Métodos de pago*\n\nSi necesitas algo más específico, escribe "vendedor" y un asesor humano te atenderá.`;
   }
 
-  async buscarProducto(texto) {
-    const palabras = texto.split(' ').filter(p => p.length > 3);
-    for (const palabra of palabras) {
-      const producto = await InventoryItem.findOne({
-        inventarioNombre: { $regex: palabra, $options: 'i' }
-      });
-      if (producto) return producto;
+  // ============================================================================
+  // 🔄 FLUJO CONVERSACIONAL: Procesa los pasos de la cotización
+  // ============================================================================
+  async procesarFlujoCotizacion(conversacion, mensaje) {
+    const flujo = conversacion.metadata.flujoCotizacion;
+    const texto = mensaje.trim();
+
+    // Permitir cancelar en cualquier momento
+    if (texto.toLowerCase().match(/^(cancelar|salir|no|menu|atrás)/)) {
+      conversacion.metadata.flujoCotizacion = null;
+      await conversacion.save();
+      return `❌ Proceso de cotización cancelado. ¿En qué más puedo ayudarte?`;
     }
-    return null;
+
+    // Validar que no esté vacío
+    if (!texto || texto.length < 2) {
+      return `⚠️ Por favor ingresa un dato válido para continuar.`;
+    }
+
+    switch (flujo.paso) {
+      case 1: // Nombre de la empresa
+        flujo.datos.empresa = texto.toUpperCase();
+        flujo.paso = 2;
+        await conversacion.save();
+        return `✅ *Empresa:* ${flujo.datos.empresa}\n\n*Paso 2 de 4:* 👤 ¿Cuál es tu *nombre completo*?`;
+
+      case 2: // Nombre de la persona
+        flujo.datos.persona = texto.toUpperCase();
+        flujo.paso = 3;
+        await conversacion.save();
+        return `✅ *Persona:* ${flujo.datos.persona}\n\n*Paso 3 de 4:* 📧 ¿Cuál es tu *correo electrónico*?`;
+
+      case 3: // Correo electrónico
+        // Validación básica de correo
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(texto)) {
+          return `⚠️ El correo electrónico no parece válido. Por favor ingresa un correo correcto (ejemplo: cliente@empresa.com)`;
+        }
+        flujo.datos.correo = texto.toLowerCase();
+        flujo.paso = 4;
+        await conversacion.save();
+        return `✅ *Correo:* ${flujo.datos.correo}\n\n*Paso 4 de 4:* 📱 Confirma tu *número de WhatsApp* (con código de país, ej: 50760000000)`;
+
+      case 4: // WhatsApp
+        // Validación básica: solo números y mínimo 8 dígitos
+        const whatsappLimpio = texto.replace(/\D/g, '');
+        if (whatsappLimpio.length < 8) {
+          return `⚠️ El número de WhatsApp no parece válido. Ingresa solo números con código de país (ej: 50760000000)`;
+        }
+        flujo.datos.whatsapp = whatsappLimpio;
+        flujo.paso = 5; // Completado
+        flujo.fechaCompletado = new Date();
+        await conversacion.save();
+
+        // Generar resumen final
+        return this.generarResumenCotizacion(conversacion);
+
+      default:
+        conversacion.metadata.flujoCotizacion = null;
+        await conversacion.save();
+        return `¿En qué más puedo ayudarte?`;
+    }
+  }
+
+  // ============================================================================
+  // 📋 Genera el resumen final de la cotización y escala al vendedor
+  // ============================================================================
+  async generarResumenCotizacion(conversacion) {
+    const datos = conversacion.metadata.flujoCotizacion.datos;
+    const vendedor = conversacion.vendedorAsignado || 'nuestro equipo de ventas';
+
+    // Marcar la conversación como "atendido" para que el vendedor la priorice
+    conversacion.estado = 'atendido';
+
+    // Mensaje de confirmación para el cliente
+    const mensajeConfirmacion = `✅ *¡Cotización Registrada Exitosamente!*\n\n📋 *Resumen de tus datos:*\n🏢 Empresa: ${datos.empresa}\n👤 Persona: ${datos.persona}\n📧 Correo: ${datos.correo}\n📱 WhatsApp: ${datos.whatsapp}\n\n🎯 Tu solicitud ha sido enviada a *${vendedor}*, quien te contactará en las próximas *2 horas hábiles* con tu cotización formal.\n\n¡Gracias por confiar en nosotros! 🙏\n\n¿Hay algo más en lo que pueda ayudarte?`;
+
+    return mensajeConfirmacion;
+  }
+
+  // ============================================================================
+  // 🔍 BÚSQUEDA INTELIGENTE DE PRODUCTOS
+  // ============================================================================
+  async buscarProducto(texto) {
+    const palabrasClave = texto
+      .toLowerCase()
+      .replace(/precio|precios|cuanto|cuanto cuesta|cuesta|valor|vale|disponible|tenes|tienen|hay/gi, '')
+      .replace(/\b(de|la|el|un|una|unos|unas|los|las|por|para|con|sin|y|o)\b/gi, '')
+      .replace(/[¿?¡!,.]/g, '')
+      .trim()
+      .split(/\s+/)
+      .filter(p => p.length > 2);
+
+    console.log(`🔍 [BUSCAR PRODUCTO] Palabras clave:`, palabrasClave);
+
+    if (palabrasClave.length === 0) return null;
+
+    const regexConditions = palabrasClave.map(palabra => ({
+      $or: [
+        { idinventario: { $regex: palabra, $options: 'i' } },
+        { inventarionombre: { $regex: palabra, $options: 'i' } },
+        { categoria: { $regex: palabra, $options: 'i' } },
+        { marca: { $regex: palabra, $options: 'i' } },
+        { modelo: { $regex: palabra, $options: 'i' } }
+      ]
+    }));
+
+    try {
+      // Búsqueda estricta (AND)
+      const producto = await InventoryItem.findOne({ $and: regexConditions })
+        .sort({ cantidispo: -1 })
+        .limit(1);
+
+      if (producto) {
+        console.log(`✅ [BUSCAR PRODUCTO] Encontrado (estricta): ${producto.inventarionombre}`);
+        return producto;
+      }
+
+      // Búsqueda flexible (OR)
+      const productoFlexible = await InventoryItem.findOne({ $or: regexConditions })
+        .sort({ cantidispo: -1 })
+        .limit(1);
+
+      if (productoFlexible) {
+        console.log(`✅ [BUSCAR PRODUCTO] Encontrado (flexible): ${productoFlexible.inventarionombre}`);
+        return productoFlexible;
+      }
+
+      return null;
+    } catch (error) {
+      console.error('❌ [BUSCAR PRODUCTO] Error:', error.message);
+      return null;
+    }
   }
 
   async enviarMensaje(numero, texto) {
-    if (!this.connected || !this.sock) {
-      throw new Error('WhatsApp not connected');
-    }
+    if (!this.connected || !this.sock) throw new Error('WhatsApp not connected');
     const jid = numero.includes('@') ? numero : `${numero}@s.whatsapp.net`;
     await this.sock.sendMessage(jid, { text: texto });
     console.log(`✅ Message sent to ${numero}`);
-  } 
-    // ============================================================================
-  // 🔹 RESET AUTH: Elimina credenciales para forzar nuevo escaneo de QR
+  }
+
+  // ============================================================================
+  // 🔹 RESET AUTH
   // ============================================================================
   async resetAuth() {
-    console.log('🔄 [RESET AUTH] Iniciando proceso de reseteo de autenticación...');
-    
+    console.log('🔄 [RESET AUTH] Iniciando reseteo...');
     try {
-      // 1. Cerrar la conexión actual si está activa
       if (this.sock) {
-        console.log('🔌 [RESET AUTH] Cerrando socket de WhatsApp...');
-        try {
-          await this.sock.end();
-        } catch (err) {
-          console.warn('⚠️ [RESET AUTH] Error cerrando socket (continuando):', err.message);
-        }
+        try { await this.sock.end(); } catch (err) {}
         this.sock = null;
       }
-      
-      // 2. Resetear estado de conexión
       this.connected = false;
       this.qrCode = null;
-      
-      // 3. Eliminar la carpeta auth_info recursivamente
+
       if (fs.existsSync(this.authFolder)) {
-        console.log(`🗑️ [RESET AUTH] Eliminando carpeta: ${this.authFolder}`);
         fs.rmSync(this.authFolder, { recursive: true, force: true });
-        console.log('✅ [RESET AUTH] Carpeta auth_info eliminada correctamente');
-      } else {
-        console.log('ℹ️ [RESET AUTH] La carpeta auth_info no existía');
       }
-      
-      // 4. Recrear la carpeta vacía para la próxima conexión
       fs.mkdirSync(this.authFolder, { recursive: true });
-      console.log('✅ [RESET AUTH] Nueva carpeta auth_info creada');
-      
-      return { success: true, message: 'Autenticación reseteada. Escanea el nuevo QR.' };
-      
+
+      return { success: true, message: 'Autenticación reseteada.' };
     } catch (error) {
-      console.error('❌ [RESET AUTH] Error crítico:', error);
+      console.error('❌ [RESET AUTH] Error:', error);
       throw error;
     }
   }
 
-  getQRCode() {
-    return this.qrCode;
-  }
-
-  isConnected() {
-    return this.connected;
-  }
+  getQRCode() { return this.qrCode; }
+  isConnected() { return this.connected; }
 }
 
-// Singleton instance
 const whatsappService = new WhatsAppService();
 
-// ✅ FIX 5: Export BOTH the service instance AND the upload middleware
 module.exports = {
   whatsappService,
   uploadMiddleware: whatsappService.upload
