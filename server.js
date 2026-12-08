@@ -2655,6 +2655,34 @@ app.get('/api/inventarios', async (req, res) => {
   }
 });
 
+app.get('/api/inventarios/tipoproducto', async (req, res) => {
+  try {
+    // 1) Update all documents where tipoventa is NOT 1 and NOT 3
+    //    $nin: [1, 3] matches anything else (including null / undefined / other numbers)
+    const updateResult = await Inventariosede.updateMany(
+      { tipoproducto: { $nin: [1, 3] } },
+      { $set: { tipoproducto: 1 } }
+    );
+
+    // 2) Read all records AFTER the update
+    const inventarios = await Inventariosede.find().sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      message: 'Inventarios obtenidos y actualizados',
+      updatedCount: updateResult.modifiedCount, // useful for auditing
+      data: inventarios
+    });
+  } catch (error) {
+    console.error('❌ Error GET /api/inventarios:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error del servidor',
+      error: error.message
+    });
+  }
+});
+
 app.post('/api/inventarios', async (req, res) => {
   try {
     const { idinventario, inventarionombre } = req.body;
@@ -4834,6 +4862,82 @@ app.post('/api/ventas/cxc/abono', async (req, res) => {
     }
 });
 
+//****//
+app.get('/api/cxc/abonos/:codcliente', async (req, res) => {
+  try {
+    const { codcliente } = req.params;
+    const { nofactura, soloPendientes = 'true' } = req.query;
+
+    const filter = {
+      codcliente,
+      estadotrans: { $eq: 'A' },
+    };
+
+    if (nofactura) {
+      filter.nofactura = String(nofactura);
+    } else if (soloPendientes === 'true') {
+      const openInvoices = await FacturaHead.find({
+        codcliente,
+        saldo: { $ne: 0 },
+        estado: { $eq: 'A' },
+      })
+        .select('nofactura')
+        .lean();
+
+      filter.nofactura = { $in: openInvoices.map((f) => f.nofactura) };
+    }
+
+    const abonos = await TranCxCobrar.find(filter)
+      .sort({ fechaabono: 1, notransaccion: 1 })
+      .lean();
+
+    res.json(abonos);
+  } catch (err) {
+    res.status(500).json({ message: 'Error leyendo abonos', error: err.message });
+  }
+});
+
+app.get('/estado-cuenta/:codcliente', async (req, res) => {
+  try {
+    const { codcliente } = req.params;
+
+    const [empresa, facturas] = await Promise.all([
+      EmpresaConfig.findOne().lean(),
+      FacturaHead.find({
+        codcliente,
+        saldo: { $ne: 0 },
+        estado: { $eq: 'A' },
+      })
+        .sort({ fechafactura: 1 })
+        .lean(),
+    ]);
+
+    const openInvoiceNumbers = facturas.map((f) => f.nofactura);
+    const abonos = await TranCxCobrar.find({
+      codcliente,
+      nofactura: { $in: openInvoiceNumbers },
+      estadotrans: { $eq: 'A' },
+    })
+      .sort({ fechaabono: 1, notransaccion: 1 })
+      .lean();
+
+    const saldoTotal = Number(
+      facturas.reduce((acc, f) => acc + Number(f.saldo || 0), 0).toFixed(2)
+    );
+    const first = facturas[0];
+
+    res.json({
+      empresa: empresa || null,
+      codcliente,
+      cliente: first?.nombreclie || first?.razonsocial || '',
+      facturas,
+      abonos,
+      saldoTotal,
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Error generando estado de cuenta', error: err.message });
+  }
+});
 // ============================================================================
 // 🔹 EXPORTAR FACTURAS POR RANGO DE FECHAS
 // ============================================================================
