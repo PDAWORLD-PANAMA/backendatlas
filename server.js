@@ -17,7 +17,8 @@ const CONDICIONES_DIAS = {
   "5": 90,
 }; 
 const Inventariosede = require('./controllers/InventoryItemschema'); 
-const Cliente = require('./controllers/Clienteschema');
+const Cliente = require('./controllers/Clienteschema'); 
+const Adicional = require('./controllers/Adicionalschema');
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true })); 
@@ -134,61 +135,6 @@ const empresaSchema = new mongoose.Schema({
 const EmpresaConfig = mongoose.model('EmpresaConfig', empresaSchema);
 
 
-const Schemadeadicional = new mongoose.Schema({
-  costomensual: { type: Number },
-  parm1: { type: String, default: "1" },
-  parm2: { type: String, default: "1" },
-  parm3: { type: String, default: "1" },
-  parm4: { type: String, default: "1" },
-  parm5: { type: String, default: "1" },
-  parm6: { type: String, default: "1" },
-  parm7: { type: String, default: "1" },
-  parm8: { type: String, default: "1" },
-  parm9: { type: String, default: "1" },
-  parm10: { type: String, default: "1" },
-  parm11: { type: String, default: "1" },
-  parm12: { type: String, default: "1" },
-  parm13: { type: String, default: "1" },
-  parm14: { type: String, default: "1" },
-  parm15: { type: String, default: "1" },
-  parm16: { type: String, default: "1" },
-  parm17: { type: String, default: "1" },
-  parm18: { type: String, default: "1" },
-  parm19: { type: String, default: "1" },
-  parm20: { type: String, default: "1" },
-  parm21: { type: String, default: "1" },
-  parm22: { type: String, default: "1" },
-  parm23: { type: String, default: "1" },
-  parm24: { type: String, default: "1" },
-  parm25: { type: String, default: "1" },
-  parm26: { type: String, default: "1" },
-  parm27: { type: String, default: "1" },
-  parm28: { type: String, default: "1" },
-  parm29: { type: String, default: "1" },
-  parm30: { type: String, default: "1" },
-  parm31: { type: String, default: "1" },
-  parm32: { type: String, default: "1" },
-  parm33: { type: String, default: "1" },
-  parm34: { type: String, default: "1" },
-  parm35: { type: String, default: "1" },
-  parm36: { type: String, default: "1" },
-  parm37: { type: String, default: "1" },
-  parm38: { type: String, default: "1" },
-  parm39: { type: String, default: "1" },
-  parm40: { type: String, default: "1" },
-  parm41: { type: String, default: "1" },
-  parm42: { type: String, default: "1" },
-  parm43: { type: String, default: "1" },
-  parm44: { type: String, default: "1" },
-  parm45: { type: String, default: "1" },
-  parm46: { type: String, default: "1" },
-  parm47: { type: String, default: "1" },
-  parm48: { type: String, default: "1" },
-  parm49: { type: String, default: "1" },
-  parm50: { type: String, default: "1" }
-});
-
-const Adicional = mongoose.model('Adicional', Schemadeadicional);
 
 const bienesSchema = new mongoose.Schema({
   codigobienes: { type: String },

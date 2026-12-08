@@ -6,7 +6,8 @@ const multer = require('multer');
 const mongoose = require('mongoose'); // 👈 AGREGA ESTA LÍNEA
 const Conversacion = require('./Conversacionschema');
 const Cliente = require('./Clienteschema');
-const InventoryItem = require('./InventoryItemschema');
+const InventoryItem = require('./InventoryItemschema'); 
+const Adicional = require('./Adicional'); // ✅ AGREGAR ESTA LÍNEA
 
 class WhatsAppService {
   constructor() {
@@ -274,10 +275,37 @@ class WhatsAppService {
   // ============================================================================
   async generarRespuestaARM(conversacion, mensaje) {
     const texto = mensaje.toLowerCase().trim();
-    const cliente = conversacion.clienteId
-      ? await Cliente.findOne({ idcliente: conversacion.clienteId })
-      : null;
-    const nombreCliente = cliente?.clientenombre || conversacion.nombreCliente || "Estimado cliente";
+    // Paso A: Intentar buscar el cliente por el ID guardado en la conversación
+    let cliente = null;
+    if (conversacion.clienteId) {
+      cliente = await Cliente.findOne({ idcliente: conversacion.clienteId });
+    }
+    
+    // Paso B: Si no se encontró por ID, intentar buscar por número de teléfono (Fallback)
+    if (!cliente && conversacion.telefono) {
+      cliente = await Cliente.findOne({ 
+        $or: [
+          { telcliente: conversacion.telefono },
+          { celular: conversacion.telefono } // Por compatibilidad con otros sistemas
+        ]
+      });
+    }
+
+    // Paso C: Determinar el nombre de manera estricta (evitar nulos, vacíos o "Cliente Nuevo")
+    let nombreCliente = "Estimado cliente"; // Valor por defecto seguro
+    
+    if (cliente?.clientenombre && typeof cliente.clientenombre === 'string' && cliente.clientenombre.trim() !== "") {
+      nombreCliente = cliente.clientenombre.trim();
+    } else if (conversacion.nombreCliente && typeof conversacion.nombreCliente === 'string' && conversacion.nombreCliente.trim() !== "" && conversacion.nombreCliente !== "Cliente Nuevo") {
+      nombreCliente = conversacion.nombreCliente.trim();
+    } else if (conversacion.telefono) {
+      // Si no hay ningún nombre válido, usar el número formateado amigablemente (mucho mejor que "Estimado cliente")
+      nombreCliente = `Cliente ${conversacion.telefono}`;
+    }
+
+    // ========================================================================
+    // 2. LÓGICA DEL FLUJO CONVERSACIONAL Y RESPUESTAS
+    // ========================================================================
 
     // 🔥 PASO 0: Verificar si hay un flujo de cotización activo
     if (conversacion.metadata?.flujoCotizacion?.activo) {
@@ -366,10 +394,23 @@ class WhatsAppService {
     }
 
     // 8. CATÁLOGO GENERAL
-    if (texto.includes('catalogo') || texto.includes('productos') || texto.includes('inventario') || texto.includes('que venden')) {
-      return `📚 *Nuestras Categorías Principales*:\n\n🔹 Ferretería\n🔹 Construcción\n🔹 Herramientas Eléctricas\n🔹 Materiales de Acabado\n🔹 Eléctricos\n🔹 Plomería\n\nEscribe el nombre de lo que buscas (ej: "cemento", "taladro") y te daré el precio y existencia al instante.`;
+    if (texto.includes('catalogo') || texto.includes('productos') || texto.includes('ver productos')) {
+  try {
+    // Consultar la URL del catálogo desde la configuración adicional
+    const configAdicional = await Adicional.findOne({});
+    const urlCatalogo = configAdicional?.parm2 || '';
+    
+    if (urlCatalogo && urlCatalogo !== '1') { // Verificar que tenga un valor real
+      return `📚 *Nuestro Catálogo en Línea*\n\n🔗 Accede a nuestro catálogo completo aquí:\n${urlCatalogo}\n\n💡 *Consejos:*\n• Usa el buscador para encontrar productos específicos\n• Filtra por categoría, marca o precio\n• Los precios incluyen ITBMS\n\n¿Necesitas ayuda con algún producto en particular?`;
+    } else {
+      // Fallback si no hay URL configurada
+      return `📚 *Nuestras Categorías Principales:*\n\n🔹 Ferretería\n🔹 Construcción\n🔹 Herramientas Eléctricas\n🔹 Materiales de Acabado\n🔹 Eléctricos\n🔹 Plomería\n\nEscribe el nombre de lo que buscas (ej: "cemento", "taladro") y te daré el precio y existencia al instante.\n\n⚠️ *Nota:* El catálogo en línea aún no está configurado. Contacta a tu vendedor para más información.`;
     }
-
+  } catch (error) {
+    console.error('❌ Error al obtener URL del catálogo:', error);
+    return `📚 *Nuestras Categorías Principales:*\n\n🔹 Ferretería\n🔹 Construcción\n🔹 Herramientas Eléctricas\n🔹 Materiales de Acabado\n\nEscribe el nombre de lo que buscas y te daré el precio y existencia al instante.`;
+  }
+}
     // 9. CANCELAR FLUJO
     if (texto.includes('cancelar') || texto.includes('salir') || texto.includes('no gracias') || texto.includes('menu')) {
       conversacion.metadata = conversacion.metadata || {};
