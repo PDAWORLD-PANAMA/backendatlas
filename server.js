@@ -8678,6 +8678,84 @@ app.get('/api/ventas/formapago/:codigo', async (req, res) => {
   }
 });
 
+app.get('/api/reportes/itbms', async (req, res) => {
+  const { mes } = req.query;                     // "2026-01"
+  const [year, month] = mes.split('-').map(Number);
+  const inicio = `${mes}-01`;
+  const fin = new Date(year, month, 0).toISOString().split('T')[0];
+
+  const [ventas, compras, gastos] = await Promise.all([
+    FacturaHead.find({ fechafactura: { $gte: inicio, $lte: fin } }).lean(),
+    ComprasHead.find({ fechadocumento: { $gte: inicio, $lte: fin } }).lean(),
+    GastoTrans.find({ fechafactura: { $gte: inicio, $lte: fin } }).lean()
+  ]);
+
+  const ventasMapped = ventas.map(v => {
+    const itbms = v.impuesto || 0;
+    const ret   = v.montoretencion || 0;
+    return {
+      Fecha: v.fechafactura,
+      Cliente: v.razonsocial || v.nombreclie,
+      'RUC + DV': `${v.ruccliente}-${v.digitoverificadoruc}`,
+      Subtotal1: v.subtotal1,
+      Descuento: v.descuento,
+      Subtotal2: v.subtotal2,
+      ITBMS: itbms,
+      Retencion: ret,
+      'ITBMS Neto': +(itbms - ret).toFixed(2),
+      Total: v.total,
+      Saldo: v.saldo
+    };
+  });
+
+  const comprasMapped = compras.map(c => ({
+    Fecha: c.fechadocumento,
+    'No. Documento': c.nodocumento,
+    Proveedor: c.nombreproveedor,
+    RUC: c.rucproveedor,
+    Subtotal1: c.subtotal1,
+    Descuento: c.descuento,
+    Subtotal2: c.subtotal2,
+    ITBMS: c.impuesto || 0,
+    Total: c.total,
+    Saldo: c.saldo
+  }));
+
+  const gastosMapped = gastos.map(g => ({
+    Fecha: g.fechafactura || g.fechatran,
+    'Código Gasto': g.codigogasto,
+    Descripción: g.descriptran,
+    Beneficiario: g.nombrempresa,
+    RUC: g.rucgasto,
+    Impuesto: g.impuesto || 0,
+    Monto: g.monto
+  }));
+
+  // ── Summary ───────────────────────────────────────────────
+  const sum = (arr, key) => arr.reduce((s, r) => s + (r[key] || 0), 0);
+
+  const debitoFiscal   = sum(ventasMapped, 'ITBMS');
+  const retenciones    = sum(ventasMapped, 'Retencion');
+  const creditoCompras = sum(comprasMapped, 'ITBMS');
+  const creditoGastos  = sum(gastosMapped, 'Impuesto');
+  const netoAPagar     = +(debitoFiscal - retenciones - creditoCompras - creditoGastos).toFixed(2);
+
+  res.json({
+    mes,
+    resumen: {
+      debitoFiscalVentas: +debitoFiscal.toFixed(2),
+      retencionesSufridas: +retenciones.toFixed(2),
+      creditoFiscalCompras: +creditoCompras.toFixed(2),
+      creditoFiscalGastos: +creditoGastos.toFixed(2),
+      itbmsNetoAPagar: netoAPagar,
+      tipo: netoAPagar >= 0 ? 'A_PAGAR' : 'CREDITO_A_FAVOR'
+    },
+    ventas: ventasMapped,
+    compras: comprasMapped,
+    gastos: gastosMapped
+  });
+});
+
 // ============================================================================
 // 🔥 INICIALIZACIÓN DEL SERVIDOR
 // ============================================================================
