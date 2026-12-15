@@ -2865,10 +2865,14 @@ console.log("******  Llamando al SOAP de THEFACTORY ")
             resrazonSocial: extractTag(bodyXml, "razonSocial"),
             resproceso: extractTag(bodyXml, "resultado")
         };
+        var digitorenovado = resultadoSOAP.resdv;
+        if (resultadoSOAP.resdv.length == 1){
+           digitorenovado = "0"+ resultadoSOAP.resdv;
+        }
         console.log(" Respuesta Tipocontribuyente  ",resultadoSOAP.restiporuc);
         console.log(" Respuesta RucCliente ",resultadoSOAP.resruc);
         console.log(" Respuesta Message   ",resultadoSOAP.msgHandle);
-        console.log(" Respuesta DigitoVerificador  ",resultadoSOAP.resdv);
+        console.log(" Respuesta DigitoVerificador  ",digitorenovado);
         console.log(" Respuesta RazonSocial   ",resultadoSOAP.resrazonSocial);
         console.log(" Respuesta Proceso   ",resultadoSOAP.resproceso);
         
@@ -2889,7 +2893,7 @@ var tipoclienteferetorno = determinarTipoCliente(resultadoSOAP.restiporuc, resul
             message: "RUC encontrado exitosamente",
             data: {
                 nombre: resultadoSOAP.resrazonSocial,
-                dv: resultadoSOAP.resdv,
+                dv: digitorenovado,
                 tipoRuc: resultadoSOAP.restiporuc || tipocontri,
                 tipoidentifica : tipoclienteferetorno
             }
