@@ -2647,7 +2647,7 @@ app.delete('/api/vendedor/:id', async (req, res) => {
 
 app.get('/api/inventarios', async (req, res) => {
   try {
-    const inventarios = await Inventariosede.find().sort({ createdAt: -1 });
+    const inventarios = await Inventariosede.find().sort({ inventarionombre: 1 });
     res.json({ success: true, message: 'Inventarios obtenidos', data: inventarios });
   } catch (error) {
     console.error('❌ Error GET /api/inventarios:', error);
@@ -2783,7 +2783,7 @@ app.delete('/api/inventarios/:id', async (req, res) => {
 app.get('/api/ventas/clientes', async (req, res) => {
 
  try {
-    const cliente = await Cliente.find({}).sort({ createdAt: -1 });
+    const cliente = await Cliente.find({}).sort({ createdAt: -1, clientenombre : 1 });
     res.json({ success: true, message: 'Clientes obtenidos', data: cliente });
   } catch (error) {
     console.error('❌ Error GET /api/clientes:', error);
@@ -3353,7 +3353,7 @@ app.get("/api/ventas/cotizaciones/head", async (req, res) => {
 
     console.log("[GET /api/ventas/cotizaciones/head] query =", JSON.stringify(query));
 
-    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1 });
+    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1, nocotiza : 1 });
 
     console.log(`[GET /api/ventas/cotizaciones/head] → ${cotizaciones.length} record(s)`);
 
@@ -4325,7 +4325,7 @@ app.get("/api/ventas/facturas/head", async (req, res) => {
       query.fechafactura = { $lte: fechaFinal };
     }
 
-    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1 });
+    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1, nofactura : -1 });
     
     res.json({
       success: true,
