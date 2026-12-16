@@ -63,11 +63,6 @@ mongoose.connect(process.env.MONGO_URI)
     } catch (err) {
       console.error('❌ Error en migración (no bloquea el arranque):', err);
     }
-
-    // 👇 Arranca el servidor DESPUÉS de migrar
-    app.listen(PORT, () => {
-      console.log(`🚀 Server on :${PORT}`);
-    });
   })
   .catch(err => {
     console.error('❌ Error de conexión MongoDB:', err);
@@ -9029,18 +9024,13 @@ app.listen(PORT, () => {
 async function migrateSucursales() {
     try {
         const collection = Cliente.collection;
-
-        // Buscar directo en Mongo (no vía Mongoose) por el campo camelCase
-        const cursor = collection.find({
-            "sucursales.esPrincipal": { $exists: true }
-        });
+        const cursor = collection.find({ "sucursales.esPrincipal": { $exists: true } });
 
         let count = 0;
         while (await cursor.hasNext()) {
             const doc = await cursor.next();
             if (!doc.sucursales || !Array.isArray(doc.sucursales)) continue;
 
-            // Reconstruir cada sucursal en el formato nuevo
             const sucursalesNuevas = doc.sucursales.map(s => ({
                 id_sucursal:        s.id_sucursal        || '',
                 nombre_sucursal:    s.nombre_sucursal    || '',
@@ -9049,7 +9039,6 @@ async function migrateSucursales() {
                 email_sucursal:     s.email_sucursal     || '',
                 ruc_nit_sucursal:   s.ruc_nit_sucursal   || '',
                 contacto:           s.contacto           || '',
-                // Prioriza snake si existe; si no, toma el camel viejo; si no, false
                 es_principal:       s.es_principal ?? s.esPrincipal ?? false
             }));
 
@@ -9058,14 +9047,11 @@ async function migrateSucursales() {
                 { $set: { sucursales: sucursalesNuevas } }
             );
             count++;
-            console.log(`🔄 Migrado: ${doc.idcliente} (${doc.clientenombre})`);
         }
 
-        if (count > 0) {
-            console.log(`✅ Migración completada: ${count} cliente(s) migrado(s)`);
-        } else {
-            console.log('✅ Migración: nada por hacer');
-        }
+        console.log(count > 0
+            ? `✅ Migración: ${count} cliente(s) migrado(s)`
+            : '✅ Migración: nada por hacer');
         return count;
     } catch (error) {
         console.error('❌ Error en migrateSucursales:', error);
