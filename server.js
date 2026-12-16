@@ -4743,7 +4743,79 @@ app.get('/api/ventas/reporte/ventas-por-cliente', async (req, res) => {
     }
 });
 
+// ============================================================================
+// 🔹 FACTURAS SIN SUCURSAL (para backfill)
+// ============================================================================
+app.get('/api/ventas/facturas/head/sin-sucursal', async (req, res) => {
+    try {
+        const { fechaInicial, fechaFinal } = req.query;
 
+        const filtro = {
+            $or: [
+                { id_sucursal: { $exists: false } },
+                { id_sucursal: null },
+                { id_sucursal: "" }
+            ]
+        };
+
+        if (fechaInicial && fechaFinal) {
+            filtro.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
+        }
+
+        const facturas = await FacturaHead
+            .find(filtro)
+            .sort({ fechafactura: -1, nofactura: -1 })
+            .limit(500);
+
+        res.json({
+            success: true,
+            message: `${facturas.length} factura(s) sin sucursal`,
+            data: facturas
+        });
+    } catch (error) {
+        console.error('❌ GET /api/ventas/facturas/head/sin-sucursal:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ============================================================================
+// 🔹 ACTUALIZAR SOLO id_sucursal DE UNA FACTURA
+// ============================================================================
+app.patch('/api/ventas/facturas/head/:nofactura/sucursal', async (req, res) => {
+    try {
+        const { nofactura } = req.params;
+        const { idSucursal } = req.body || {};
+
+        if (!idSucursal || !String(idSucursal).trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'idSucursal es obligatorio'
+            });
+        }
+
+        const factura = await FacturaHead.findOneAndUpdate(
+            { nofactura },
+            { $set: { id_sucursal: String(idSucursal).trim() } },
+            { new: true }
+        );
+
+        if (!factura) {
+            return res.status(404).json({
+                success: false,
+                message: `Factura ${nofactura} no encontrada`
+            });
+        }
+
+        res.json({
+            success: true,
+            message: 'Sucursal actualizada correctamente',
+            data: factura
+        });
+    } catch (error) {
+        console.error('❌ PATCH /api/ventas/facturas/head/:nofactura/sucursal:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
 // ============================================================================
 // 🔹 RUTAS: CUENTAS POR COBRAR (CXC)
 // ============================================================================
@@ -6003,18 +6075,23 @@ await EmpresaConfig.findByIdAndUpdate(empresa._id, {
 // ───────── LISTAR FACTURAS ─────────
 app.get('/api/ventas/facturas/head', async (req, res) => {
     try {
-        const { nofactura, codcliente } = req.query;
-        let filters = { estado: { $ne: " " } };
-        if (nofactura) filters.nofactura = { $regex: nofactura, $options: 'i' };
-        if (codcliente) filters.codcliente = codcliente;
-        const facturas = await FacturaHead.find(filters).sort({ fechafactura: -1, nofactura: -1 }).limit(100);
-        res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
+         const { nofactura, codcliente, fechaInicial, fechaFinal } = req.query;
+        const filters = {};
+        if (nofactura) filters.nofactura = nofactura;
+         if (codcliente) filters.codcliente = codcliente;
+          if (fechaInicial && fechaFinal) {
+            filters.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
+        }
+        const facturas = await FacturaHead
+            .find(filters)
+            .sort({ fechafactura: -1, nofactura: -1 })
+            .limit(500);
+            res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
     } catch (error) {
         console.error('❌ Error GET /api/ventas/facturas/head:', error);
         res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
     }
 });
-
 // ───────── CREAR CABECERA DE FACTURA ─────────
 
 
