@@ -54,9 +54,25 @@ const upload = multer({
 // 🔥 CONEXIÓN A MONGODB ATLAS
 // ============================================================================
 mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ MongoDB Atlas conectado'))
-  .catch(err => console.error('❌ Error de conexión MongoDB:', err));
+  .then(async () => {
+    console.log('✅ MongoDB Atlas conectado');
 
+    // 👇 Ahora SÍ corre después de conectar
+    try {
+      await migrateSucursales();
+    } catch (err) {
+      console.error('❌ Error en migración (no bloquea el arranque):', err);
+    }
+
+    // 👇 Arranca el servidor DESPUÉS de migrar
+    app.listen(PORT, () => {
+      console.log(`🚀 Server on :${PORT}`);
+    });
+  })
+  .catch(err => {
+    console.error('❌ Error de conexión MongoDB:', err);
+    process.exit(1);   // 👈 sin conexión, no tiene sentido arrancar
+  });
 // ============================================================================
 // 🔥 MODELOS
 // ============================================================================
@@ -2785,7 +2801,7 @@ app.get('/api/ventas/clientes', async (req, res) => {
 
  try {
     const cliente = await Cliente.find({}).sort({ createdAt: -1, clientenombre : 1 });
-    migrate().catch(console.error);
+   
     res.json({ success: true, message: 'Clientes obtenidos', data: cliente });
   } catch (error) {
     console.error('❌ Error GET /api/clientes:', error);
@@ -9006,27 +9022,56 @@ app.listen(PORT, () => {
 // ============================================================================
 //
 //
-async function migrate() {
-    const Cliente = require('./controllers/Clienteschema'); 
-    const clientes = await Cliente.find({ "sucursales.esPrincipal": { $exists: true } });
-    let count = 0;
-    for (const cli of clientes) {
-        cli.sucursales.forEach(s => {
-            if (s.esPrincipal !== undefined) {
-                s.es_principal = s.esPrincipal;
-                s.direccion_sucursal = s.direccion_sucursal || '';
-        s.telefono_sucursal  = s.telefono_sucursal  || '';
-        s.email_sucursal     = s.email_sucursal     || '';
-        s.ruc_nit_sucursal   = s.ruc_nit_sucursal   || '';
-        s.esPrincipal = undefined;
-            }
+// ============================================================================
+// 🔄 MIGRACIÓN: esPrincipal (camel) → es_principal (snake)
+//    Usa operaciones raw de Mongo para bypassar el strict mode de Mongoose.
+// ============================================================================
+async function migrateSucursales() {
+    try {
+        const collection = Cliente.collection;
+
+        // Buscar directo en Mongo (no vía Mongoose) por el campo camelCase
+        const cursor = collection.find({
+            "sucursales.esPrincipal": { $exists: true }
         });
-        await cli.save();
-        count++;
+
+        let count = 0;
+        while (await cursor.hasNext()) {
+            const doc = await cursor.next();
+            if (!doc.sucursales || !Array.isArray(doc.sucursales)) continue;
+
+            // Reconstruir cada sucursal en el formato nuevo
+            const sucursalesNuevas = doc.sucursales.map(s => ({
+                id_sucursal:        s.id_sucursal        || '',
+                nombre_sucursal:    s.nombre_sucursal    || '',
+                direccion_sucursal: s.direccion_sucursal || '',
+                telefono_sucursal:  s.telefono_sucursal  || '',
+                email_sucursal:     s.email_sucursal     || '',
+                ruc_nit_sucursal:   s.ruc_nit_sucursal   || '',
+                contacto:           s.contacto           || '',
+                // Prioriza snake si existe; si no, toma el camel viejo; si no, false
+                es_principal:       s.es_principal ?? s.esPrincipal ?? false
+            }));
+
+            await collection.updateOne(
+                { _id: doc._id },
+                { $set: { sucursales: sucursalesNuevas } }
+            );
+            count++;
+            console.log(`🔄 Migrado: ${doc.idcliente} (${doc.clientenombre})`);
+        }
+
+        if (count > 0) {
+            console.log(`✅ Migración completada: ${count} cliente(s) migrado(s)`);
+        } else {
+            console.log('✅ Migración: nada por hacer');
+        }
+        return count;
+    } catch (error) {
+        console.error('❌ Error en migrateSucursales:', error);
+        throw error;
     }
-    console.log(`✅ ${count} cliente(s) migrado(s)`);
-    await mongoose.disconnect();
-} 
+}
 
 
 function getPanamaISODate(dateInput = new Date()) {
