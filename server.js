@@ -3236,52 +3236,56 @@ app.get('/api/ventas/clientes/:id', async (req, res) => {
     res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
   }
 });
-
 app.put('/api/ventas/clientes/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: 'ID inválido' });
+    if (!mongoose.Types.ObjectId.isValid(id))
+      return res.status(400).json({ success: false, message: 'ID inválido' });
+
     const updateData = { ...req.body };
-    var fechasistema = formatLocalYmd(new Date());
     delete updateData._id;
-    if (updateData.idcliente)
 
-       updateData.clientenombre = updateData.clientenombre.trim().toUpperCase();
-       updateData.idglobal = updateData.idglobal;
-       updateData.ruccliente = updateData.ruccliente;
-       updateData.digitoverificador = updateData.digitoverificador;
-       updateData.retenedor = updateData.retenedor.trim().toUpperCase();
-       updateData.dir1cliente = updateData.dir1cliente.trim().toUpperCase();
-       updateData.dir2cliente = updateData.dir2cliente.trim().toUpperCase();
-       updateData.emailcliente = updateData.emailcliente;
+    if (updateData.idcliente) {
+        updateData.clientenombre     = (updateData.clientenombre || '').trim().toUpperCase();
+        updateData.idglobal          = updateData.idglobal;
+        updateData.ruccliente        = updateData.ruccliente;
+        updateData.digitoverificador = updateData.digitoverificador;
+        updateData.retenedor         = (updateData.retenedor || '').trim().toUpperCase();
+        updateData.dir1cliente       = (updateData.dir1cliente || '').trim().toUpperCase();
+        updateData.dir2cliente       = (updateData.dir2cliente || '').trim().toUpperCase();
+        updateData.emailcliente      = updateData.emailcliente;
+        updateData.derpar            = (updateData.derpar || '').trim().toUpperCase();
+        updateData.telcliente        = updateData.telcliente;
+        updateData.faxcliente        = updateData.faxcliente;
+        updateData.webcliente        = updateData.webcliente;
+        updateData.tipocontribuyente = updateData.tipocontribuyente;
+        updateData.tipoclientefe     = updateData.tipoclientefe;
+        updateData.estadoctacliente  = (updateData.estadoctacliente || '').trim().toUpperCase();
+        updateData.limitecredcliente = updateData.limitecredcliente;
+        updateData.paiscliente       = (updateData.paiscliente || '').trim().toUpperCase();
+        updateData.provinciacliente  = updateData.provinciacliente;
+        updateData.clasecliente      = updateData.clasecliente;   // ✅ snake_case (igual que el request)
+        updateData.ciudadcliente     = updateData.ciudadcliente;
+        updateData.vendedorcliente   = updateData.vendedorcliente;
+        updateData.codigopreciocliente = updateData.codigopreciocliente;
+    }
 
-       updateData.derpar = updateData.derpar.trim().toUpperCase();
-       updateData.telcliente = updateData.telcliente;
-       updateData.faxcliente = updateData.faxcliente;
-       updateData.webcliente = updateData.webcliente;
-       updateData.tipocontribuyente = updateData.tipocontribuyente;
-       updateData.tipoclientefe = updateData.tipoclientefe;
-       updateData.estadoctacliente = updateData.estadoctacliente.trim().toUpperCase();
-       updateData.limitecredcliente = updateData.limitecredcliente;
-      
-      updateData.paiscliente = updateData.paiscliente.trim().toUpperCase();
-       updateData.provinciacliente = updateData.provinciacliente;
-       updateData.clasecliente = updateData.claseCliente;
-       updateData.ciudadcliente = updateData.ciudadcliente;
-       updateData.vendedorcliente = updateData.vendedorcliente;
-       updateData.codigopreciocliente = updateData.codigopreciocliente;
-       updateData.estadoctacliente = updateData.estadoctacliente.trim().toUpperCase();
+    // Sucursales — ya viene con snake_case del frontend
+    if (req.body.sucursales && Array.isArray(req.body.sucursales)) {
+        updateData.sucursales = req.body.sucursales;
+    }
 
-        // ✅ 3. ADD THIS BLOCK TO CAPTURE THE SUBSIDIARIES ARRAY
-        if (req.body.sucursales && Array.isArray(req.body.sucursales)) {
-            updateData.sucursales = req.body.sucursales;
-        }
-        const actualizado = await Cliente.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
-    if (!actualizado) return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+    const actualizado = await Cliente.findByIdAndUpdate(
+        id, updateData, { returnDocument: 'after', runValidators: true }
+    );
+    if (!actualizado)
+        return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+
     res.json({ success: true, message: '✅ Cliente actualizado exitosamente', data: actualizado });
   } catch (error) {
     console.error('❌ Error PUT /api/ventas/clientes/:id:', error);
-    if (error.code === 11000) return res.status(409).json({ success: false, message: '❌ El ID de cliente ya está registrado' });
+    if (error.code === 11000)
+      return res.status(409).json({ success: false, message: '❌ El ID de cliente ya está registrado' });
     res.status(500).json({ success: false, message: 'Error al actualizar cliente', error: error.message });
   }
 });
@@ -9000,7 +9004,8 @@ app.listen(PORT, () => {
 // ============================================================================
 // 🔹 HELPER: FORMATO DE FECHA ESTRICTO PARA PANAMÁ (UTC-5) - VERSIÓN INFALIBLE
 // ============================================================================
-
+//
+//
 async function migrate() {
     const Cliente = require('./controllers/Clienteschema'); 
     const clientes = await Cliente.find({ "sucursales.esPrincipal": { $exists: true } });
@@ -9009,7 +9014,11 @@ async function migrate() {
         cli.sucursales.forEach(s => {
             if (s.esPrincipal !== undefined) {
                 s.es_principal = s.esPrincipal;
-                s.esPrincipal = undefined;
+                s.direccion_sucursal = s.direccion_sucursal || '';
+        s.telefono_sucursal  = s.telefono_sucursal  || '';
+        s.email_sucursal     = s.email_sucursal     || '';
+        s.ruc_nit_sucursal   = s.ruc_nit_sucursal   || '';
+        s.esPrincipal = undefined;
             }
         });
         await cli.save();
@@ -9017,7 +9026,8 @@ async function migrate() {
     }
     console.log(`✅ ${count} cliente(s) migrado(s)`);
     await mongoose.disconnect();
-}
+} 
+
 
 function getPanamaISODate(dateInput = new Date()) {
     const d = new Date(dateInput);
