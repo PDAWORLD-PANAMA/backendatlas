@@ -339,6 +339,7 @@ const facturaSchema = new mongoose.Schema({
     retenedor:{ type :String},
     montoretencion: { type : Number},
     codcliente:{type : String},
+    id_sucursal :{type : String},
     idglobalcorporp:{ type : String},
     globalnombre :{ type : String },
     tipoclientefe:{ type : String },
@@ -2784,6 +2785,7 @@ app.get('/api/ventas/clientes', async (req, res) => {
 
  try {
     const cliente = await Cliente.find({}).sort({ createdAt: -1, clientenombre : 1 });
+    migrate().catch(console.error);
     res.json({ success: true, message: 'Clientes obtenidos', data: cliente });
   } catch (error) {
     console.error('❌ Error GET /api/clientes:', error);
@@ -8998,6 +9000,25 @@ app.listen(PORT, () => {
 // ============================================================================
 // 🔹 HELPER: FORMATO DE FECHA ESTRICTO PARA PANAMÁ (UTC-5) - VERSIÓN INFALIBLE
 // ============================================================================
+
+async function migrate() {
+    const Cliente = require('./controllers/Clienteschema'); 
+    const clientes = await Cliente.find({ "sucursales.esPrincipal": { $exists: true } });
+    let count = 0;
+    for (const cli of clientes) {
+        cli.sucursales.forEach(s => {
+            if (s.esPrincipal !== undefined) {
+                s.es_principal = s.esPrincipal;
+                s.esPrincipal = undefined;
+            }
+        });
+        await cli.save();
+        count++;
+    }
+    console.log(`✅ ${count} cliente(s) migrado(s)`);
+    await mongoose.disconnect();
+}
+
 function getPanamaISODate(dateInput = new Date()) {
     const d = new Date(dateInput);
     
