@@ -5817,7 +5817,7 @@ console.log(" WTASAITBMS ", wtasaitbms);
                 var decimalStr = wvalorimpuestoitem.toString().split('.')[1] || '00';
                 var larente = wintermedio.length;
                 var winter2 = 9 - larente;
-                var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr;
+                var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr.take(2).padEnd(2, '0')
                console.log("Valor de tasa ",wValornvatasa);
                 xmlenviartasa = `<ser:tasaITBMS>${wtasaitbms}</ser:tasaITBMS>\n
                  <ser:valorITBMS>${wValornvatasa}</ser:valorITBMS>\n`;
