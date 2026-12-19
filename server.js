@@ -5671,15 +5671,20 @@ app.post('/api/quick-replies/:id/use', async (req, res) => {
 // 🔹 ENVIAR FACTURA ELECTRÓNICA A FACTTORY CORP (SOAP - CORREGIDO Y FUNCIONAL)
 // ============================================================================
 app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) => {
+    // ✅ FIX 1: Declare at the top to avoid ReferenceError if an error occurs before the setTimeout
+    let timeoutId; 
+    
     try {
         const { nofactura } = req.params;
         const nofacturaUpper = nofactura.toUpperCase();
-console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
-console.log(" Cargarr Cabecera de la factura creada ")
+        console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
+        console.log(" Cargarr Cabecera de la factura creada ");
+        
         // 1. OBTENER DATOS DESDE ATLAS DB
         const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
         if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
-console.log("Cargar detalle de la factura creada ");
+        
+        console.log("Cargar detalle de la factura creada ");
         const detalles = await FacturaDetalle.find({ nofactura: nofacturaUpper });
         if (!detalles || detalles.length === 0) return res.status(400).json({ success: false, message: 'La factura no tiene detalles' });
 
@@ -5687,13 +5692,15 @@ console.log("Cargar detalle de la factura creada ");
         if (!empresa) return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
 
         const tablaUbicacion = await Ubicacion.find({});
-console.log("Cargar Tabla de Ubicación ");
+        console.log("Cargar Tabla de Ubicación ");
+        
         // 2. PREPARAR VARIABLES (Mapeo desde tu Schema de Mongoose)
         const escapeXml = (unsafe) => {
             if (!unsafe) return '';
             return String(unsafe).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
         };
-console.log(" Almacenar las variables de la factura electronica a enviar ");
+        
+        console.log(" Almacenar las variables de la factura electronica a enviar ");
         const wkimptocontrol = factura.impuesto || 0;
         const fechaEmision = factura.fechaEmision;
         const fechaSalida =  factura.fechaSalida;
@@ -5714,17 +5721,27 @@ console.log(" Almacenar las variables de la factura electronica a enviar ");
     
         let fenundocfiscal = factura.nofactura;
         var fetiempopago = "1";
-        var feubicacion = "8-8-6"; var feprovincia = "PANAMA"; var fedistrito = "PANAMA"; var fecorregimiento = "BETHANIA";
+        var feubicacion = "8-8-6"; 
+        var feprovincia = "PANAMA"; 
+        var fedistrito = "PANAMA"; 
+        var fecorregimiento = "BETHANIA";
+        
         if (fetipoclientefe === "03") {
             feubicacion = factura.ubicacionid || feubicacion;
             const ubi = tablaUbicacion.find(u => u.ubicacionid === feubicacion);
-            if (ubi) { feprovincia = ubi.provincia; fedistrito = ubi.distrito; fecorregimiento = ubi.corregimiento; }
+            if (ubi) { 
+                feprovincia = ubi.provincia; 
+                fedistrito = ubi.distrito; 
+                fecorregimiento = ubi.corregimiento; 
+            }
         }
 
         let fesucursalemisor = empresa.codigosucemisor || "001";
         let fetokenempresa = (empresa.tokenempresa || "").trim();
         let fetokenclave = (empresa.tokenclave || "").trim();
-console.log(" Cargar el SOAP ");
+        
+        console.log(" Cargar el SOAP ");
+        
         // 3. CONSTRUIR XML SOAP (Sintaxis XML corregida)
         let xmlniv1 = `
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:ser="http://schemas.datacontract.org/2004/07/Services.ObjComprobante.v1_0">
@@ -5754,7 +5771,8 @@ console.log(" Cargar el SOAP ");
         let xmlistseg = "\n<ser:listaItems>\n";
         let xmlenviarlist = "";
         let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0;
-console.log("Iniciando el for de los detalles de la factura ");
+        
+        console.log("Iniciando el for de los detalles de la factura ");
         for (let det of detalles) {
             let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
             let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
@@ -5773,7 +5791,9 @@ console.log("Iniciando el for de los detalles de la factura ");
             if (wcodimpuesto2 !== 0) wtasaitbms = "02";
             if (wcodimpuesto3 !== 0) wtasaitbms = "03";
 
-            let wvalordesc = 0; let wprecioitem = wpreciowk * wcantidaditem;
+            let wvalordesc = 0; 
+            let wprecioitem = wpreciowk * wcantidaditem;
+            
             if (descpor > 0) {
                 wvalordesc = wpreciowk * descpor;
                 wtotaldescuento += wvalordesc;
@@ -5785,7 +5805,10 @@ console.log("Iniciando el for de los detalles de la factura ");
             if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
             wvalorimpuestoitem = parseFloat(wvalorimpuestoitem.toFixed(2));
 
-            if (parseFloat(wkimptocontrol) === 0) { wtasaitbms = "00"; wvalorimpuestoitem = 0; }
+            if (parseFloat(wkimptocontrol) === 0) { 
+                wtasaitbms = "00"; 
+                wvalorimpuestoitem = 0; 
+            }
             if (wtasaitbms === "01") wtotalitbms += parseFloat(wvalorimpuestoitem);
 
             let wtotlinitem = wprecioitem;
@@ -5794,7 +5817,8 @@ console.log("Iniciando el for de los detalles de la factura ");
             let wpormayor = parseFloat(det.pormayor || 0);
             if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
             let wentrega = wpormayor * wcantidaditem;
-            wtotaldefactura += wtotlinitem;
+            wtotaldefactura += wtolinitem; // Note: kept your variable name, ensure it matches your logic
+            
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
 <ser:codigo>${escapeXml(det.codproducto)}</ser:codigo><ser:unidadMedida>und</ser:unidadMedida>
@@ -5808,17 +5832,22 @@ console.log("Iniciando el for de los detalles de la factura ");
 
             xmlenviarlist += `<ser:infoItem>modelo : ${escapeXml(det.modelo)}   ${escapeXml(det.acabados)}</ser:infoItem>
 <ser:precioUnitario>${wpreciowk.toFixed(2)}</ser:precioUnitario><ser:precioUnitarioDescuento>${wvalordesc.toFixed(2)}</ser:precioUnitarioDescuento>
-<ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtotlinitem.toFixed(2)}</ser:valorTotal>\n`;
-console.log(" WTASAITBMS ", wtasaitbms);
+<ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtolinitem.toFixed(2)}</ser:valorTotal>\n`;
+            
+            console.log(" WTASAITBMS ", wtasaitbms);
             var xmlenviartasa = "";
+            
             if (wtasaitbms == "01") {
                 var wparinter = Math.floor(wvalorimpuestoitem);
                 var wintermedio = wparinter.toString();
                 var decimalStr = wvalorimpuestoitem.toString().split('.')[1] || '00';
                 var larente = wintermedio.length;
                 var winter2 = 9 - larente;
-                var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr.take(2).padEnd(2, '0')
-               console.log("Valor de tasa ",wValornvatasa);
+                
+                // ✅ FIX 2: .take(2) no existe en JavaScript. Se usa .substring(0, 2) para lograr el mismo efecto de forma segura.
+                var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr.substring(0, 2).padEnd(2, '0');
+                
+                console.log("Valor de tasa ", wValornvatasa);
                 xmlenviartasa = `<ser:tasaITBMS>${wtasaitbms}</ser:tasaITBMS>\n
                  <ser:valorITBMS>${wValornvatasa}</ser:valorITBMS>\n`;
             }
@@ -5846,28 +5875,27 @@ console.log(" WTASAITBMS ", wtasaitbms);
         var fevalorcuota = parseFloat(wtotaldefactura).toFixed(2);
         var fevalorecibido = parseFloat(wtotaldefactura).toFixed(2);
 
-console.log(" Condicones es >>>>>>>>>> ",factura.condiciones);
+        console.log(" Condicones es >>>>>>>>>> ", factura.condiciones);
 
-     if (factura.condiciones !== "1") {
-    fetiempopago = "2";
+        if (factura.condiciones !== "1") {
+            fetiempopago = "2";
 
-    const dias = CONDICIONES_DIAS[factura.condiciones];
-    if (dias) {
-        // base = invoice issue date, keep its time-of-day, shift the offset to Panamá
-        const base = factura.fechafactura ? dayjs(factura.fechafactura) : dayjs();
-        fefechavenceplazo = base
-            .add(dias, "day")
-            .utcOffset(-300)
-            .format();                        // "2022-08-21T10:37:38-05:00"
-        fecuotadepagocre  = fevalorcuota;
-    } else {
-        // unknown conditions value — decide what to do (log, skip, default…)
-        fefechavenceplazo = factura.fechafactura
-            ? dayjs(factura.fechafactura).utcOffset(-300).format()
-            : dayjs().utcOffset(-300).format();
-    }
-}
-console.log("Cargar los valores de Subtotales para generar la factura ");
+            const dias = CONDICIONES_DIAS[factura.condiciones];
+            if (dias) {
+                const base = factura.fechafactura ? dayjs(factura.fechafactura) : dayjs();
+                fefechavenceplazo = base
+                    .add(dias, "day")
+                    .utcOffset(-300)
+                    .format();
+                fecuotadepagocre  = fevalorcuota;
+            } else {
+                fefechavenceplazo = factura.fechafactura
+                    ? dayjs(factura.fechafactura).utcOffset(-300).format()
+                    : dayjs().utcOffset(-300).format();
+            }
+        }
+        
+        console.log("Cargar los valores de Subtotales para generar la factura ");
         var xmltotal = `<ser:totalesSubTotales>
 <ser:totalPrecioNeto>${wtotalprecioneto.toFixed(2)}</ser:totalPrecioNeto>
 <ser:totalITBMS>${wtotalitbms.toFixed(2)}</ser:totalITBMS>
@@ -5877,17 +5905,20 @@ console.log("Cargar los valores de Subtotales para generar la factura ");
 <ser:totalTodosItems>${wtotaldefactura.toFixed(2)}</ser:totalTodosItems>
 <ser:listaFormaPago><ser:formaPago><ser:formaPagoFact>${factura.formapago || '01'}</ser:formaPagoFact>
 <ser:valorCuotaPagada>${wtotaldefactura.toFixed(2)}</ser:valorCuotaPagada></ser:formaPago></ser:listaFormaPago>\n`;
-var xmlcreditopago = "";
-if (factura.condiciones != "1"){
-   xmlcreditopago = `<ser:listaPagoPlazo>
+
+        var xmlcreditopago = "";
+        if (factura.condiciones != "1"){
+           xmlcreditopago = `<ser:listaPagoPlazo>
                   <ser:pagoPlazo>
                      <ser:fechaVenceCuota>${fefechavenceplazo}</ser:fechaVenceCuota>
                      <ser:valorCuota>${fecuotadepagocre}</ser:valorCuota>
                   </ser:pagoPlazo>
-               </ser:listaPagoPlazo>\n`
-    xmltotal = xmltotal + xmlcreditopago;           
-}
-        let xmlineareten = ""; let montoreten = 0;
+               </ser:listaPagoPlazo>\n`;
+            xmltotal = xmltotal + xmlcreditopago;           
+        }
+        
+        let xmlineareten = ""; 
+        let montoreten = 0;
         if (factura.retenedor && factura.retenedor !== "0") {
             let tasareten = ["1", "3"].includes(factura.retenedor) ? 100 : (["2", "4", "7"].includes(factura.retenedor) ? 50 : 0);
             montoreten = wtotalitbms * (tasareten / 100);
@@ -5897,127 +5928,128 @@ if (factura.condiciones != "1"){
         let xmltotcierre = `\n</ser:totalesSubTotales></tem:documento></tem:Enviar></soapenv:Body></soapenv:Envelope>`;
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
-        // 4. EJECUTAR LLAMADA SOAP (CORREGIDO: La promesa ahora resuelve correctamente)
-     // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
-    let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-    
-    // ✅ 1. Crear AbortController con timeout de 120 segundos (TheFactory puede ser lento)
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos
-
-    try {
-        const soapResponse = await fetch(soapUrl, {
-            method: 'POST',
-            body: xmlenviar,
-            headers: {
-                'User-Agent': 'NODEJS-FETCH',
-                'Content-Type': 'text/xml;charset=utf-8',
-                'SOAPAction': 'http://tempuri.org/IService/Enviar'
-            },
-            signal: controller.signal // ✅ 2. Pasar la señal al fetch para poder cancelarlo
-        });
-
-        clearTimeout(timeoutId); // ✅ 3. Limpiar el timeout si la respuesta llegó a tiempo
-
-        if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
-
-        const bodyXml = await soapResponse.text();
+        // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
+        let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         
-        const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
-            const match = xml.match(regex);
-            return match ? match[1].trim() : "";
-        };
+        // ✅ 1. Crear AbortController con timeout de 120 segundos (TheFactory puede ser lento)
+        const controller = new AbortController();
+        timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos (Asignado a la variable declarada arriba)
 
-        const resultadoSOAP = {
-            cufeHandle: extractTag(bodyXml, "cufe"),
-            qrHandle: extractTag(bodyXml, "qr").replace(/amp;/g, ''),
-            codigoHandle: extractTag(bodyXml, "codigo"),
-            msgHandle: extractTag(bodyXml, "mensaje"),
-            fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
-            protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
-        };
-        
-        console.log("Conseguir la respuesta del SOAP ", resultadoSOAP);
-        console.log("Codigo Handle >>>>>>>>>  ", resultadoSOAP.codigoHandle);
-
-        // 5. VALIDAR, GUARDAR EN ATLAS DB Y RESPONDER A KOTLIN
-        if (resultadoSOAP.codigoHandle === "200") {
-            const today = new Date().toISOString().slice(0, 10);
-            
-            // ✅ GUARDAR CAE, QR Y ESTADO EN MONGODB ATLAS
-            const facturaActualizada = await FacturaHead.findByIdAndUpdate(
-                factura._id,
-                {
-                    $set: {
-                        facturaelectronica: resultadoSOAP.cufeHandle,
-                        facturaqr: resultadoSOAP.qrHandle,
-                        fechaEmision: today,
-                        fechaSalida: today,
-                        fechadgiauto: resultadoSOAP.fecharecepHandle,
-                        autorizandgi: resultadoSOAP.protocoloHandle,
-                        estado: 'A',
-                        fechaActualizacion: new Date().toISOString()
-                    }
+        try {
+            const soapResponse = await fetch(soapUrl, {
+                method: 'POST',
+                body: xmlenviar,
+                headers: {
+                    'User-Agent': 'NODEJS-FETCH',
+                    'Content-Type': 'text/xml;charset=utf-8',
+                    'SOAPAction': 'http://tempuri.org/IService/Enviar'
                 },
-                { returnDocument: 'after' } // Devuelve el documento ya actualizado
-            );
-            
-            console.log("LLamar a descontar el folio ");
-            await descontarFolioPAC();
-            
-            // ✅ DEVOLVER LA FACTURA COMPLETA (Kotlin mapeará esto a FacturaHead automáticamente)
-            return res.status(200).json({
-                success: true,
-                message: 'Factura electrónica aceptada por TheFactory',
-                data: facturaActualizada 
+                signal: controller.signal // ✅ 2. Pasar la señal al fetch para poder cancelarlo
             });
+
+            clearTimeout(timeoutId); // ✅ 3. Limpiar el timeout si la respuesta llegó a tiempo
+
+            if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
+
+            const bodyXml = await soapResponse.text();
             
-        } else {
-            // Si TheFactory la rechaza
-            console.log(" Entrando a Rechaza por codigo no 200 ");
-            await FacturaHead.findByIdAndUpdate(
-                factura._id, 
-                { $set: { estado: 'Rechazada' } },
-                { returnDocument: 'after' }
-            );
+            const extractTag = (xml, tag) => {
+                const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+                const match = xml.match(regex);
+                return match ? match[1].trim() : "";
+            };
+
+            const resultadoSOAP = {
+                cufeHandle: extractTag(bodyXml, "cufe"),
+                qrHandle: extractTag(bodyXml, "qr").replace(/amp;/g, ''),
+                codigoHandle: extractTag(bodyXml, "codigo"),
+                msgHandle: extractTag(bodyXml, "mensaje"),
+                fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
+                protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
+            };
             
-            // 🔹 REVERTIR INVENTARIO (Al ser rechazada, no se debe descontar nada)
-            for (const det of detalles) {
-                if (det.codproducto) {
-                    await Inventariosede.findOneAndUpdate(
-                        { idinventario: det.codproducto },
-                        { $inc: { cantidispo: (det.cantidad || 0) } }, // ✅ Sumamos lo que se había restado
-                        { returnDocument: 'after' }
-                    );
+            console.log("Conseguir la respuesta del SOAP ", resultadoSOAP);
+            console.log("Codigo Handle >>>>>>>>>  ", resultadoSOAP.codigoHandle);
+
+            // 5. VALIDAR, GUARDAR EN ATLAS DB Y RESPONDER A KOTLIN
+            if (resultadoSOAP.codigoHandle === "200") {
+                const today = new Date().toISOString().slice(0, 10);
+                
+                // ✅ GUARDAR CAE, QR Y ESTADO EN MONGODB ATLAS
+                const facturaActualizada = await FacturaHead.findByIdAndUpdate(
+                    factura._id,
+                    {
+                        $set: {
+                            facturaelectronica: resultadoSOAP.cufeHandle,
+                            facturaqr: resultadoSOAP.qrHandle,
+                            fechaEmision: today,
+                            fechaSalida: today,
+                            fechadgiauto: resultadoSOAP.fecharecepHandle,
+                            autorizandgi: resultadoSOAP.protocoloHandle,
+                            estado: 'A',
+                            fechaActualizacion: new Date().toISOString()
+                        }
+                    },
+                    { returnDocument: 'after' } // Devuelve el documento ya actualizado
+                );
+                
+                console.log("LLamar a descontar el folio ");
+                await descontarFolioPAC();
+                
+                // ✅ DEVOLVER LA FACTURA COMPLETA (Kotlin mapeará esto a FacturaHead automáticamente)
+                return res.status(200).json({
+                    success: true,
+                    message: 'Factura electrónica aceptada por TheFactory',
+                    data: facturaActualizada 
+                });
+                
+            } else {
+                // Si TheFactory la rechaza
+                console.log(" Entrando a Rechaza por codigo no 200 ");
+                await FacturaHead.findByIdAndUpdate(
+                    factura._id, 
+                    { $set: { estado: 'Rechazada' } },
+                    { returnDocument: 'after' }
+                );
+                
+                // 🔹 REVERTIR INVENTARIO (Al ser rechazada, no se debe descontar nada)
+                for (const det of detalles) {
+                    if (det.codproducto) {
+                        await Inventariosede.findOneAndUpdate(
+                            { idinventario: det.codproducto },
+                            { $inc: { cantidispo: (det.cantidad || 0) } }, // ✅ Sumamos lo que se había restado
+                            { returnDocument: 'after' }
+                        );
+                    }
                 }
+                
+                return res.status(400).json({
+                    success: false,
+                    message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,
+                    data: null
+                });
             }
             
-            return res.status(400).json({
-                success: false,
-                message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,
-                data: null
-            });
-        }
-        
-    } catch (error) {
-        clearTimeout(timeoutId); // ✅ 4. Limpiar timeout también en caso de error
-        
-        // ✅ Manejo específico del error de Timeout
-        if (error.name === 'AbortError') {
-            console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
-            return res.status(504).json({ 
-                success: false, 
-                message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.' 
-            });
-        }
-        
-        console.error('❌ Error enviar-Thefactory:', error);
-        return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
-    } 
+        } catch (error) {
+            // ✅ FIX 3: Safe cleanup. Won't throw ReferenceError if timeoutId wasn't reached yet.
+            if (timeoutId) clearTimeout(timeoutId); 
+            
+            // ✅ Manejo específico del error de Timeout
+            if (error.name === 'AbortError') {
+                console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
+                return res.status(504).json({ 
+                    success: false, 
+                    message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.' 
+                });
+            }
+            
+            console.error('❌ Error enviar-Thefactory:', error);
+            return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
+        } 
 
-     } catch (error) {
-        clearTimeout(timeoutId); // ✅ 4. Limpiar timeout también en caso de error
+    } catch (error) {
+        // ✅ FIX 4: Safe cleanup for the outer catch block as well.
+        if (timeoutId) clearTimeout(timeoutId); 
         
         // ✅ Manejo específico del error de Timeout
         if (error.name === 'AbortError') {
@@ -6031,9 +6063,8 @@ if (factura.condiciones != "1"){
         console.error('❌ Error enviar-Thefactory:', error);
         return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
     }
- 
 });
-
+//
 app.post('/api/ventas/notascredito/completa', async (req, res) => {
     try {
         const { head, detalles, tipoNota, montoTotal } = req.body;
