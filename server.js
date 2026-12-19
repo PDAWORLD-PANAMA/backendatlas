@@ -5809,7 +5809,7 @@ console.log("Iniciando el for de los detalles de la factura ");
             xmlenviarlist += `<ser:infoItem>modelo : ${escapeXml(det.modelo)}   ${escapeXml(det.acabados)}</ser:infoItem>
 <ser:precioUnitario>${wpreciowk.toFixed(2)}</ser:precioUnitario><ser:precioUnitarioDescuento>${wvalordesc.toFixed(2)}</ser:precioUnitarioDescuento>
 <ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtotlinitem.toFixed(2)}</ser:valorTotal>\n`;
-
+console.log(" WTASAITBMS ", wtasaitbms);
             var xmlenviartasa = "";
             if (wtasaitbms == "01") {
                 var wparinter = Math.floor(wvalorimpuestoitem);
@@ -5818,7 +5818,7 @@ console.log("Iniciando el for de los detalles de la factura ");
                 var larente = wintermedio.length;
                 var winter2 = 9 - larente;
                 var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr;
-
+               console.log("Valor de tasa ",wValornvatasa);
                 xmlenviartasa = `<ser:tasaITBMS>${wtasaitbms}</ser:tasaITBMS>\n
                  <ser:valorITBMS>${wValornvatasa}</ser:valorITBMS>\n`;
             }
