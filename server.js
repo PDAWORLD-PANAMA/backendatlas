@@ -5864,7 +5864,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             xmlenviarlist += xmlenviartasa;
             xmlenviarlist += `</ser:item>\n`;
         }
-
+console.log("Total de Facturas ",wtotaldefactura);
        let xmlfinitems = `</ser:listaItems>`;
         var fefechavenceplazo = "x";
         var fecuotadepagocre = 0;
