@@ -5673,7 +5673,7 @@ app.post('/api/quick-replies/:id/use', async (req, res) => {
 app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) => {
     // ✅ FIX 1: Declare at the top to avoid ReferenceError if an error occurs before the setTimeout
     let timeoutId; 
-    var wtolinitem = 0;
+    var wtolinitem = 1;
      
     try {
         const { nofactura } = req.params;
