@@ -5672,15 +5672,13 @@ app.post('/api/quick-replies/:id/use', async (req, res) => {
 // ============================================================================
 app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) => {
     // ✅ FIX 1: Declare at the top to avoid ReferenceError if an error occurs before the setTimeout
-    let timeoutId; 
-    var wtolinitem = 1;
-     
     try {
         const { nofactura } = req.params;
         const nofacturaUpper = nofactura.toUpperCase();
         console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
         console.log(" Cargarr Cabecera de la factura creada ");
-        
+        let timeoutId; 
+        var wtolinitem = 0;
         // 1. OBTENER DATOS DESDE ATLAS DB
         const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
         if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
