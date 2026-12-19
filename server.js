@@ -5678,7 +5678,6 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
         console.log(" Cargarr Cabecera de la factura creada ");
         let timeoutId; 
-        var wtolinitem = 0;
         // 1. OBTENER DATOS DESDE ATLAS DB
         const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
         if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
@@ -5773,6 +5772,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         
         console.log("Iniciando el for de los detalles de la factura ");
         for (let det of detalles) {
+             var wtolinitem = 0;
             let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
             let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
 
@@ -5799,6 +5799,8 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                 wprecioitem = (wpreciowk - wvalordesc) * wcantidaditem;
             }
             wtotalprecioneto += wprecioitem;
+
+            console.log("Total Neto ",wtotalprecioneto)
 
             let wvalorimpuestoitem = 0;
             if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
