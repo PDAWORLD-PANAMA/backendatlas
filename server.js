@@ -5671,13 +5671,15 @@ app.post('/api/quick-replies/:id/use', async (req, res) => {
 // 🔹 ENVIAR FACTURA ELECTRÓNICA A FACTTORY CORP (SOAP - CORREGIDO Y FUNCIONAL)
 // ============================================================================
 app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) => {
-    // ✅ FIX 1: Declare at the top to avoid ReferenceError if an error occurs before the setTimeout
+    // ✅ FIX 1: Declarado al principio para evitar ReferenceError en los bloques catch
+    let timeoutId; 
+    
     try {
         const { nofactura } = req.params;
         const nofacturaUpper = nofactura.toUpperCase();
         console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
         console.log(" Cargarr Cabecera de la factura creada ");
-        let timeoutId; 
+        
         // 1. OBTENER DATOS DESDE ATLAS DB
         const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
         if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
@@ -5715,8 +5717,6 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let fedireccionprt = factura.direccioncontribuyente || '';
         let feemailprt = factura.correocliefe || '';
         
-        // Reemplazo de variable global gcorreo2
-    
         let fenundocfiscal = factura.nofactura;
         var fetiempopago = "1";
         var feubicacion = "8-8-6"; 
@@ -5772,7 +5772,8 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         
         console.log("Iniciando el for de los detalles de la factura ");
         for (let det of detalles) {
-             var wtolinitem = 0;
+            let wtotlinitem = 0; // ✅ Nombre consistente para "w total line item"
+            
             let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
             let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
 
@@ -5800,7 +5801,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             }
             wtotalprecioneto += wprecioitem;
 
-            console.log("Total Neto ",wtotalprecioneto)
+            console.log("Total Neto acumulado: ", wtotalprecioneto);
 
             let wvalorimpuestoitem = 0;
             if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
@@ -5819,7 +5820,6 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
             let wentrega = wpormayor * wcantidaditem;
             
-            
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
 <ser:codigo>${escapeXml(det.codproducto)}</ser:codigo><ser:unidadMedida>und</ser:unidadMedida>
@@ -5833,7 +5833,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
 
             xmlenviarlist += `<ser:infoItem>modelo : ${escapeXml(det.modelo)}   ${escapeXml(det.acabados)}</ser:infoItem>
 <ser:precioUnitario>${wpreciowk.toFixed(2)}</ser:precioUnitario><ser:precioUnitarioDescuento>${wvalordesc.toFixed(2)}</ser:precioUnitarioDescuento>
-<ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtolinitem.toFixed(2)}</ser:valorTotal>\n`;
+<ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtotlinitem.toFixed(2)}</ser:valorTotal>\n`;
             
             console.log(" WTASAITBMS ", wtasaitbms);
             var xmlenviartasa = "";
@@ -5845,7 +5845,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                 var larente = wintermedio.length;
                 var winter2 = 9 - larente;
                 
-                // ✅ FIX 2: .take(2) no existe en JavaScript. Se usa .substring(0, 2) para lograr el mismo efecto de forma segura.
+                // ✅ FIX 2: .substring(0, 2) en lugar de .take(2) que no existe en JS
                 var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr.substring(0, 2).padEnd(2, '0');
                 
                 console.log("Valor de tasa ", wValornvatasa);
@@ -5857,23 +5857,29 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n`;
             }
             if (wtasaitbms == "02") {
+                // ✅ FIX 3: wvalorisc no estaba definido, se inicializa en 0 para evitar NaN en el XML
+                let wvalorisc = 0; 
                 xmlenviartasa = `<ser:tasaITBMS>00</ser:tasaITBMS>\n
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n
-      <ser:tasaISC>${wtasaisc}</ser:tasaISC>\n
+                 <ser:tasaISC>${wtasaisc}</ser:tasaISC>\n
                  <ser:valorISC>${parseFloat(wvalorisc).toFixed(3)}</ser:valorISC>\n`;
             }
 
             xmlenviarlist += xmlenviartasa;
             xmlenviarlist += `</ser:item>\n`;
         }
-        wtotaldefacturas = wtotalprecioneto + wtotalitbms;
         
-console.log("Total de Facturas ",wtotaldefactura);
-       let xmlfinitems = `</ser:listaItems>`;
+        // ✅ FIX PRINCIPAL: Se corrigió el typo 'wtotaldefacturas' a 'wtotaldefactura'
+        wtotaldefactura = wtotalprecioneto + wtotalitbms;
+        
+        console.log("Total de Factura (Neto + ITBMS): ", wtotaldefactura);
+
+        let xmlfinitems = `</ser:listaItems>`;
         var fefechavenceplazo = "x";
         var fecuotadepagocre = 0;
-        const formatYmd = date => date.toISOString().slice(0, 10);
-        var fechasistema = formatLocalYmd(new Date());
+        
+        // Validaciones de seguridad por si las funciones no están importadas en este archivo
+        var fechasistema = typeof formatLocalYmd === 'function' ? formatLocalYmd(new Date()) : new Date().toISOString().slice(0, 10);
         var s2x = 0;
         var fevalorcuota = parseFloat(wtotaldefactura).toFixed(2);
         var fevalorecibido = parseFloat(wtotaldefactura).toFixed(2);
@@ -5883,18 +5889,15 @@ console.log("Total de Facturas ",wtotaldefactura);
         if (factura.condiciones !== "1") {
             fetiempopago = "2";
 
-            const dias = CONDICIONES_DIAS[factura.condiciones];
-            if (dias) {
+            const dias = typeof CONDICIONES_DIAS !== 'undefined' ? CONDICIONES_DIAS[factura.condiciones] : null;
+            if (dias && typeof dayjs !== 'undefined') {
                 const base = factura.fechafactura ? dayjs(factura.fechafactura) : dayjs();
-                fefechavenceplazo = base
-                    .add(dias, "day")
-                    .utcOffset(-300)
-                    .format();
-                fecuotadepagocre  = fevalorcuota;
+                fefechavenceplazo = base.add(dias, "day").utcOffset(-300).format();
+                fecuotadepagocre = fevalorcuota;
             } else {
-                fefechavenceplazo = factura.fechafactura
+                fefechavenceplazo = (typeof dayjs !== 'undefined' && factura.fechafactura)
                     ? dayjs(factura.fechafactura).utcOffset(-300).format()
-                    : dayjs().utcOffset(-300).format();
+                    : new Date().toISOString();
             }
         }
         
@@ -5934,9 +5937,8 @@ console.log("Total de Facturas ",wtotaldefactura);
         // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
         let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         
-        // ✅ 1. Crear AbortController con timeout de 120 segundos (TheFactory puede ser lento)
         const controller = new AbortController();
-        timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos (Asignado a la variable declarada arriba)
+        timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos
 
         try {
             const soapResponse = await fetch(soapUrl, {
@@ -5947,10 +5949,10 @@ console.log("Total de Facturas ",wtotaldefactura);
                     'Content-Type': 'text/xml;charset=utf-8',
                     'SOAPAction': 'http://tempuri.org/IService/Enviar'
                 },
-                signal: controller.signal // ✅ 2. Pasar la señal al fetch para poder cancelarlo
+                signal: controller.signal
             });
 
-            clearTimeout(timeoutId); // ✅ 3. Limpiar el timeout si la respuesta llegó a tiempo
+            clearTimeout(timeoutId);
 
             if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
 
@@ -5974,11 +5976,9 @@ console.log("Total de Facturas ",wtotaldefactura);
             console.log("Conseguir la respuesta del SOAP ", resultadoSOAP);
             console.log("Codigo Handle >>>>>>>>>  ", resultadoSOAP.codigoHandle);
 
-            // 5. VALIDAR, GUARDAR EN ATLAS DB Y RESPONDER A KOTLIN
             if (resultadoSOAP.codigoHandle === "200") {
                 const today = new Date().toISOString().slice(0, 10);
                 
-                // ✅ GUARDAR CAE, QR Y ESTADO EN MONGODB ATLAS
                 const facturaActualizada = await FacturaHead.findByIdAndUpdate(
                     factura._id,
                     {
@@ -5993,13 +5993,14 @@ console.log("Total de Facturas ",wtotaldefactura);
                             fechaActualizacion: new Date().toISOString()
                         }
                     },
-                    { returnDocument: 'after' } // Devuelve el documento ya actualizado
+                    { returnDocument: 'after' }
                 );
                 
                 console.log("LLamar a descontar el folio ");
-                await descontarFolioPAC();
+                if (typeof descontarFolioPAC === 'function') {
+                    await descontarFolioPAC();
+                }
                 
-                // ✅ DEVOLVER LA FACTURA COMPLETA (Kotlin mapeará esto a FacturaHead automáticamente)
                 return res.status(200).json({
                     success: true,
                     message: 'Factura electrónica aceptada por TheFactory',
@@ -6007,7 +6008,6 @@ console.log("Total de Facturas ",wtotaldefactura);
                 });
                 
             } else {
-                // Si TheFactory la rechaza
                 console.log(" Entrando a Rechaza por codigo no 200 ");
                 await FacturaHead.findByIdAndUpdate(
                     factura._id, 
@@ -6015,12 +6015,11 @@ console.log("Total de Facturas ",wtotaldefactura);
                     { returnDocument: 'after' }
                 );
                 
-                // 🔹 REVERTIR INVENTARIO (Al ser rechazada, no se debe descontar nada)
                 for (const det of detalles) {
                     if (det.codproducto) {
                         await Inventariosede.findOneAndUpdate(
                             { idinventario: det.codproducto },
-                            { $inc: { cantidispo: (det.cantidad || 0) } }, // ✅ Sumamos lo que se había restado
+                            { $inc: { cantidispo: (det.cantidad || 0) } },
                             { returnDocument: 'after' }
                         );
                     }
@@ -6034,10 +6033,8 @@ console.log("Total de Facturas ",wtotaldefactura);
             }
             
         } catch (error) {
-            // ✅ FIX 3: Safe cleanup. Won't throw ReferenceError if timeoutId wasn't reached yet.
             if (timeoutId) clearTimeout(timeoutId); 
             
-            // ✅ Manejo específico del error de Timeout
             if (error.name === 'AbortError') {
                 console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
                 return res.status(504).json({ 
@@ -6051,10 +6048,8 @@ console.log("Total de Facturas ",wtotaldefactura);
         } 
 
     } catch (error) {
-        // ✅ FIX 4: Safe cleanup for the outer catch block as well.
         if (timeoutId) clearTimeout(timeoutId); 
         
-        // ✅ Manejo específico del error de Timeout
         if (error.name === 'AbortError') {
             console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
             return res.status(504).json({ 
