@@ -5818,7 +5818,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             let wpormayor = parseFloat(det.pormayor || 0);
             if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
             let wentrega = wpormayor * wcantidaditem;
-            wtotaldefactura += wtolinitem; // Note: kept your variable name, ensure it matches your logic
+            
             
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
@@ -5866,6 +5866,8 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             xmlenviarlist += xmlenviartasa;
             xmlenviarlist += `</ser:item>\n`;
         }
+        wtotaldefacturas = wtotalprecioneto + wtotalitbms;
+        
 console.log("Total de Facturas ",wtotaldefactura);
        let xmlfinitems = `</ser:listaItems>`;
         var fefechavenceplazo = "x";
