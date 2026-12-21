@@ -8994,14 +8994,17 @@ app.get('/api/reportes/itbms', async (req, res) => {
 // 1. MIDDLEWARE DE SEGURIDAD (Agrégalo ANTES de la ruta)
 // ========================================================================
 const verifySecret = (req, res, next) => {
-    // Lee el encabezado que envía tu app de Android
-    const secret = req.headers['x-backup-secret'];
-    
-    // Compara con la variable de entorno de tu archivo .env
-    if (secret === process.env.BACKUP_API_SECRET) {
-        next(); // ✅ La clave es correcta, permite continuar a la ruta
+    const secretEnviado = req.headers['x-backup-secret'];
+    const secretEsperado = process.env.BACKUP_API_SECRET;
+
+    console.log("🔍 [DEBUG BACKUP] Clave enviada por Android:", secretEnviado);
+    console.log("🔍 [DEBUG BACKUP] Clave esperada por el servidor (.env):", secretEsperado);
+
+    if (secretEnviado === secretEsperado && secretEsperado !== undefined) {
+        console.log("✅ [DEBUG BACKUP] ¡Claves coinciden! Acceso permitido.");
+        next();
     } else {
-        // ❌ La clave falta o es incorrecta
+        console.error("❌ [DEBUG BACKUP] ¡Claves NO coinciden o faltan!");
         res.status(403).json({ 
             success: false, 
             error: 'No autorizado: Clave secreta inválida o faltante' 
