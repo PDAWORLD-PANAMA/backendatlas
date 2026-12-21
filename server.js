@@ -8990,6 +8990,23 @@ app.get('/api/reportes/itbms', async (req, res) => {
   });
 });
 
+
+app.post('/api/backup/ondemanda', verifySecret, async (req, res) => {
+    // Responder inmediatamente (202 Accepted) para que la app Android no se quede congelada esperando
+    res.status(202).json({ 
+        success: true, 
+        message: 'Respaldo iniciado. El archivo se subirá a Dropbox en breve.' 
+    });
+const { performBackup } = require('./controllers/backupatlas');
+    // Ejecutar el respaldo en segundo plano
+    try {
+        const result = await performBackup();
+        console.log('[BACKUP API] Completado:', result);
+    } catch (error) {
+        console.error('[BACKUP API] Falló:', error.message);
+    }
+});
+
 // ============================================================================
 // 🔥 INICIALIZACIÓN DEL SERVIDOR
 // ============================================================================

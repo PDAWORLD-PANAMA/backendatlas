@@ -78,7 +78,8 @@ npm install pdf2pic --save
 npm install baileys @whiskeysockets/baileys qrcode pino
 npm install --save-dev @types/node 
 npm install multer sharp --save
-npm install firebase-admin --save
+npm install firebase-admin --save 
+npm install dropbox node-fetch dotenv
 
 
 

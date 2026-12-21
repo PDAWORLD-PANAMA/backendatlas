@@ -1,5 +1,5 @@
 {
-  "name": "server",
+  "name": "backupatlas",
   "version": "1.0.0",
   "description": "",
   "homepage": "https://github.com/PDAWORLD-PANAMA/backendatlas#readme",
@@ -33,6 +33,7 @@
     "dayjs": "^1.11.23",
     "docx": "^9.16.1",
     "dotenv": "^18.0.10",
+    "dropbox": "^10.66.0",
     "ejs": "^7.0.2",
     "escpos": "^3.0.0-alpha.6",
     "exceljs": "^4.4.0",
@@ -56,6 +57,7 @@
     "mongoose": "^9.13.1",
     "multer": "^2.5.0",
     "node-cron": "^4.6.0",
+    "node-fetch": "^3.3.2",
     "nodemailer": "^10.6.1",
     "open": "^11.0.4",
     "opn": "^5.5.0",
