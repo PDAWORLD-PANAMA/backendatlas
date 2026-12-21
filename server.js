@@ -2,6 +2,19 @@ const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 require('dotenv').config();
+console.log('🔍 === DIAGNÓSTICO PROFUNDO DEL .ENV === 🔍');
+
+const mongo = process.env.MONGO_URI || '';
+console.log('1. ¿MONGO_URI existe?', mongo ? '✅ SÍ' : '❌ NO');
+console.log('2. Longitud de MONGO_URI:', mongo.length);
+
+// Si falta un salto de línea, las variables se pegan y MONGO_URI contendrá la palabra "DROPBOX"
+console.log('3. ¿MONGO_URI contiene "DROPBOX"?', mongo.includes('DROPBOX') ? '⚠️ SÍ (¡ERROR DE SALTO DE LÍNEA!)' : '✅ NO');
+
+console.log('4. ¿DROPBOX_TOKEN existe?', process.env.DROPBOX_TOKEN ? '✅ SÍ' : '❌ NO');
+console.log('5. ¿BACKUP_API_SECRET existe?', process.env.BACKUP_API_SECRET ? '✅ SÍ' : '❌ NO');
+console.log('=========================================');
+
 const multer = require('multer');
 const app = express();
 const path = require('path'); // 👈 ADD THIS LINE
