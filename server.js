@@ -2,18 +2,13 @@ const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 require('dotenv').config();
+process.env.BACKUP_API_SECRET = "PDAWorld_Backup_Secret_2024!";
+process.env.DROPBOX_TOKEN="sl.u.AG_LnXKCRnhvkfiug7OelGj77Z6KtJZyVRk_4S0gih4zkMpCKhyhH9xac7JkUzbjUA2aE-lq4bQ7g6SnudTyJZbfjtS0XtKarUThDO1f0m98l6lbz186o1mXYVDGqorIGlwfBMXhCBfw1jczg70GERMBA0-IViTjWgHE8Re090qijcgZ0a5-dloptKjHUmxb5NLSv6if93v-yND7uN6fCt71qMzBFkQUC3GmmnwdnR3B8azDfIxQe8b9TkYB_heXSilseLRUuYGX0obNtGTnVrajZEJihnyBUcl0kFWrKnHEH0OGMAX8Vw0G-pp4_sDsUlxbRaW92EOIzcpBuv7LgpM_u_3rIVYqLJDx3tuqRaANWeDyOEzKBiPjhav__MMWvP2Uvxggfl6LCe7yGq3sEN8_gXtlq0IVI55C3tdcoLETGzBHJ0UWlyV4VJoCWRNsZt3dbP5QEzgaqedLnVoMfmJK9B0BzzIAJMRmChhA-LZBXSkflvsO4nrH-MBJuCvAFKZTuh8L-l5XP6uLu6UkBndaUmKuecPqs7-zI5Z-CrLVhCR-I_YS3bSBLs45Ftkf_h1tQNgrL98OnNdaAHXzA7D_tCMr63sNLg-dVv5kWvu0NQvkU-qt3LiNGghUDLs47ZVzZm48pywZM8nfP26uKm6RPlLg1MZiBak7w57y8BkHAO1JOiwcHaXvbuViMtLYuxZm0Gqqxf5PvjJbhwEtS2PDzIG0BxlbREE1_TRs7Hu5yG_f7dkxuc0elaLYvKgwGfRs8CgtA0AJpVZhyRQSZKpA9feinNq9sgGUpPilclpABx2_DYlcDQFF0xVC2vCtrg5I0E8gAXtJTmFSGTiXJOz-SihkxBh3XaAfSSH_7LRDNGYdWrdE9mUiHPDjGQT8i6j0DNR1w5ITzigTmZzbJMe_vuF05bHiwg4m9IjSff4zHj1ImnY_YvMCNducy5UD4ftjtNOD39oJxiehm-QORYa2HgEiMJF1T2VHqEh7l7A5BARa6HUik-sdJqwPbPoQ94p9vIyh6icv3jeTeTkB7nqcLl7AfcQZZcI01HfNtQM9HTPYrQWd5-7_MvukaRGH6opmyWAm8TP_JmpU3_OqR3u448HZ2ucJ2pLaz4nnHnaos_l_4eS48AZG6xursz6nd1QAvSBTPk_2z6t7YVApuIhP6Nq6ea1Hx4KbEnqZDIjpfKJ3s2_ZaSUkB7U_wENjWkcWnHzGSsFxUEh4J3UUogrALV8UIMq7MpMPgXM9T97fe2WJYrl1f8TyqHO7zOIgx-ZJS8VFF4G9gdWigEU8G_KfGF2k1ZKO9ytscN0Ln2T55IfmGWdq8EZrNGWDWjwefz8"
 console.log('🔍 === DIAGNÓSTICO PROFUNDO DEL .ENV === 🔍');
 
-const mongo = process.env.MONGO_URI || '';
-console.log('1. ¿MONGO_URI existe?', mongo ? '✅ SÍ' : '❌ NO');
-console.log('2. Longitud de MONGO_URI:', mongo.length);
-
-// Si falta un salto de línea, las variables se pegan y MONGO_URI contendrá la palabra "DROPBOX"
-console.log('3. ¿MONGO_URI contiene "DROPBOX"?', mongo.includes('DROPBOX') ? '⚠️ SÍ (¡ERROR DE SALTO DE LÍNEA!)' : '✅ NO');
-
-console.log('4. ¿DROPBOX_TOKEN existe?', process.env.DROPBOX_TOKEN ? '✅ SÍ' : '❌ NO');
-console.log('5. ¿BACKUP_API_SECRET existe?', process.env.BACKUP_API_SECRET ? '✅ SÍ' : '❌ NO');
-console.log('=========================================');
+console.log('✅ Variables forzadas en memoria:');
+console.log('   - DROPBOX_TOKEN:', process.env.DROPBOX_TOKEN ? '✅ CARGADA' : '❌ FALTA');
+console.log('   - BACKUP_API_SECRET:', process.env.BACKUP_API_SECRET ? '✅ CARGADA' : '❌ FALTA');
 
 const multer = require('multer');
 const app = express();
