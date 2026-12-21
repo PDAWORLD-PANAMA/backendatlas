@@ -19,6 +19,7 @@ const CONDICIONES_DIAS = {
 const Inventariosede = require('./controllers/InventoryItemschema'); 
 const Cliente = require('./controllers/Clienteschema'); 
 const Adicional = require('./controllers/Adicionalschema');
+
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true })); 
@@ -8997,6 +8998,13 @@ const verifySecret = (req, res, next) => {
     const secretEnviado = req.headers['x-backup-secret'];
     const secretEsperado = process.env.BACKUP_API_SECRET;
 
+     require('dotenv').config();
+
+// 🔍 DEBUG TEMPORAL - Eliminar después de probar
+console.log('🔍 Variables cargadas desde .env:');
+console.log('  - MONGO_URI:', process.env.MONGO_URI ? '✅ CARGADA' : '❌ FALTA');
+console.log('  - DROPBOX_TOKEN:', process.env.DROPBOX_TOKEN ? '✅ CARGADA' : '❌ FALTA');
+console.log('  - BACKUP_API_SECRET:', process.env.BACKUP_API_SECRET ? '✅ CARGADA' : '❌ FALTA');
     console.log("🔍 [DEBUG BACKUP] Clave enviada por Android:", secretEnviado);
     console.log("🔍 [DEBUG BACKUP] Clave esperada por el servidor (.env):", secretEsperado);
 
