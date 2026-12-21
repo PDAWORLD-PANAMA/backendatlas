@@ -40,7 +40,13 @@ app.use((err, req, res, next) => {
     });
 });
 
-// Configuración
+// Configuración 
+// 🔍 DEBUG TEMPORAL - Eliminar después de probar
+console.log('🔍 Variables cargadas desde .env:');
+console.log('  - MONGO_URI:', process.env.MONGO_URI ? '✅ CARGADA' : '❌ FALTA');
+console.log('  - DROPBOX_TOKEN:', process.env.DROPBOX_TOKEN ? '✅ CARGADA' : '❌ FALTA');
+console.log('  - BACKUP_API_SECRET:', process.env.BACKUP_API_SECRET ? '✅ CARGADA' : '❌ FALTA');
+
 const ITBMS_PORCENTAJE = parseFloat(process.env.COTIZACION_PORCENTAJE_ITBMS) || 7;
 const VALIDEZ_DEFAULT = parseInt(process.env.COTIZACION_DIAS_VALIDEZ_DEFAULT) || 5;
 const CLIENTE_LIMIT = parseInt(process.env.CLIENTE_BUSQUEDA_LIMIT) || 200;
@@ -9000,13 +9006,6 @@ const verifySecret = (req, res, next) => {
 
      require('dotenv').config();
 
-// 🔍 DEBUG TEMPORAL - Eliminar después de probar
-console.log('🔍 Variables cargadas desde .env:');
-console.log('  - MONGO_URI:', process.env.MONGO_URI ? '✅ CARGADA' : '❌ FALTA');
-console.log('  - DROPBOX_TOKEN:', process.env.DROPBOX_TOKEN ? '✅ CARGADA' : '❌ FALTA');
-console.log('  - BACKUP_API_SECRET:', process.env.BACKUP_API_SECRET ? '✅ CARGADA' : '❌ FALTA');
-    console.log("🔍 [DEBUG BACKUP] Clave enviada por Android:", secretEnviado);
-    console.log("🔍 [DEBUG BACKUP] Clave esperada por el servidor (.env):", secretEsperado);
 
     if (secretEnviado === secretEsperado && secretEsperado !== undefined) {
         console.log("✅ [DEBUG BACKUP] ¡Claves coinciden! Acceso permitido.");
