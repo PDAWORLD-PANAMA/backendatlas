@@ -8990,7 +8990,25 @@ app.get('/api/reportes/itbms', async (req, res) => {
   });
 });
 
-
+// ========================================================================
+// 1. MIDDLEWARE DE SEGURIDAD (Agrégalo ANTES de la ruta)
+// ========================================================================
+const verifySecret = (req, res, next) => {
+    // Lee el encabezado que envía tu app de Android
+    const secret = req.headers['x-backup-secret'];
+    
+    // Compara con la variable de entorno de tu archivo .env
+    if (secret === process.env.BACKUP_API_SECRET) {
+        next(); // ✅ La clave es correcta, permite continuar a la ruta
+    } else {
+        // ❌ La clave falta o es incorrecta
+        res.status(403).json({ 
+            success: false, 
+            error: 'No autorizado: Clave secreta inválida o faltante' 
+        });
+    }
+};
+//---//
 app.post('/api/backup/ondemanda', verifySecret, async (req, res) => {
     // Responder inmediatamente (202 Accepted) para que la app Android no se quede congelada esperando
     res.status(202).json({ 
