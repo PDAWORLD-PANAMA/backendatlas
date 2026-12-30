@@ -2867,10 +2867,24 @@ console.log("******  Llamando al SOAP de THEFACTORY ")
         if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
         const bodyXml = await soapResponse.text();
         const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
-            const match = xml.match(regex);
-            return match ? match[1].trim() : "";
-        };
+    const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+    const match = xml.match(regex);
+    if (!match) return "";
+    
+    let rawValue = match[1].trim();
+    
+    // ✅ Decodificar entidades XML a caracteres reales
+    rawValue = rawValue
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#39;/g, "'")
+        .replace(/&nbsp;/g, ' ');
+    
+    return rawValue;
+};
 
         console.log("SAOP Respondio ");
         const codigoHandle = extractTag(bodyXml, "codigo");
@@ -2899,16 +2913,24 @@ console.log("******  Llamando al SOAP de THEFACTORY ")
         var digitorenovado = resultadoSOAP.resdv;
         if (resultadoSOAP.resdv.length == 1){
            digitorenovado = "0"+ resultadoSOAP.resdv;
-        }
+        } 
+        // ✅ Limpiar formato extraño de "S. ,A," → "S.A."
+let razonSocialLimpia = resultadoSOAP.resrazonSocial;
+razonSocialLimpia = razonSocialLimpia
+    .replace(/S\.\s*,\s*A\s*,/gi, 'S.A.')   // "S. ,A," → "S.A."
+    .replace(/S\.\s*A\.\s*,/gi, 'S.A.')     // "S. A. ," → "S.A."
+    .replace(/,\s*S\.\s*A\./gi, ' S.A.')    // ", S.A." → " S.A."
+    .replace(/\s{2,}/g, ' ')                // Múltiples espacios → uno solo
+    .trim();
         console.log(" Respuesta Tipocontribuyente  ",resultadoSOAP.restiporuc);
         console.log(" Respuesta RucCliente ",resultadoSOAP.resruc);
         console.log(" Respuesta Message   ",resultadoSOAP.msgHandle);
         console.log(" Respuesta DigitoVerificador  ",digitorenovado);
-        console.log(" Respuesta RazonSocial   ",resultadoSOAP.resrazonSocial);
+        console.log(" Respuesta RazonSocial   ",razonSocialLimpia);
         console.log(" Respuesta Proceso   ",resultadoSOAP.resproceso);
         
         // Validación adicional por si la razón social viene vacía
-        if (!resultadoSOAP.resrazonSocial || resultadoSOAP.resrazonSocial === "") {
+        if (!razonSocialLimpia || razonSocialLimpia === "") {
             return res.status(200).json({
                 success: false,
                 code: 102,
@@ -2923,7 +2945,7 @@ var tipoclienteferetorno = determinarTipoCliente(resultadoSOAP.restiporuc, resul
             code: 200,
             message: "RUC encontrado exitosamente",
             data: {
-                nombre: resultadoSOAP.resrazonSocial,
+                nombre: razonSocialLimpia,
                 dv: digitorenovado,
                 tipoRuc: resultadoSOAP.restiporuc || tipocontri,
                 tipoidentifica : tipoclienteferetorno
