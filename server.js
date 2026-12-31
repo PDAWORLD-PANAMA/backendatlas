@@ -6577,7 +6577,7 @@ var impuestoasignado = 0.0;
          : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * (1 - (d.descuento || 0) / 100) * impuestoasignado), 0);
 var resultado = totalNC - impuestoNC 
 console.log("Impuesto de NC ",impuestoNC);
-console.log("Monto Total x 1.07 ", montoTotal);
+console.log("Monto Total ", montoTotal);
 console.log("Resultado  TotalNc  - ImpuestoNc ", resultado);
 
      const nuevaNCHead = await NotaCreditoHead.create({
@@ -6809,8 +6809,6 @@ xmlniv1 =  xmlniv1 + "\n" + `
                       <ser:fechaEmisionDocFiscalReferenciado>${fechaEmisionFacturaRef}</ser:fechaEmisionDocFiscalReferenciado>
                       <!--Optional:-->
                       <ser:nroFacturaPapel></ser:nroFacturaPapel>
-                      <!--Optional:-->
-                      <ser:nroFacturaImpFiscal></ser:nroFacturaImpFiscal>
                    </ser:docFiscalReferenciado>
                 </ser:listaDocsFiscalReferenciados>
             </ser:datosTransaccion>`   
