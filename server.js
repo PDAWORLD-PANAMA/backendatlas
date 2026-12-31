@@ -5832,7 +5832,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
 
         let xmlistseg = "\n<ser:listaItems>\n";
         let xmlenviarlist = "";
-        let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0;
+        let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0,  wtotalmontogravado = 0;
         
         console.log("Iniciando el for de los detalles de la factura ");
         for (let det of detalles) {
@@ -5846,6 +5846,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             let wcantidaditem = parseFloat(det.cantidad || 0);
             let wimpuestoitem = parseFloat(det.impuesto1 || 0) / 100;
             let wtasaisc = parseFloat(det.tasaisc || 0);
+
             let wcodimpuesto1 = parseFloat(det.impuesto1 || 0);
             let wcodimpuesto2 = parseFloat(det.impuesto2 || 0);
             let wcodimpuesto3 = parseFloat(det.impuesto3 || 0);
@@ -5861,13 +5862,17 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             if (descpor > 0) {
                 wvalordesc = wpreciowk * descpor;
                 wtotaldescuento += wvalordesc;
-                wprecioitem = (wpreciowk - wvalordesc) * wcantidaditem;
+                wprecioitem = (wpreciowk - wvalordesc) * wcantidaditem
+
             }
+           
             wtotalprecioneto += wprecioitem;
-
             console.log("Total Neto acumulado:*****    ", wtotalprecioneto);
+             var wvalorimpuestoitem = 0;
+            var wvalorimpuestoitem2 = 0;
+            var wvalorimpuestoitem3 = 0;
 
-            let wvalorimpuestoitem = 0;
+            
             if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
             wvalorimpuestoitem = parseFloat(wvalorimpuestoitem.toFixed(2));
 
@@ -5877,12 +5882,21 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             }
             if (wtasaitbms === "01") wtotalitbms += parseFloat(wvalorimpuestoitem);
 
+            if (wtasaitbms == "02") {
+                wvalorimpuestoitem2 = parseFloat(wtasaisc);
+            }
+            if (wtasaitbms == "03") {
+                wvalorimpuestoitem3 = parseFloat(wcodimpuesto3) / 100;
+            }
+            var wvalorisc = parseFloat(wprecioitem) * parseFloat(wtasaisc);
             wtotlinitem = wprecioitem;
             if (wtasaitbms === "01") wtotlinitem += wvalorimpuestoitem;
 
             let wpormayor = parseFloat(det.pormayor || 0);
             if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
             let wentrega = wpormayor * wcantidaditem;
+
+
             
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
