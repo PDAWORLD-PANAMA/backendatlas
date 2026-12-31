@@ -6798,8 +6798,6 @@ xmlniv1 =  xmlniv1 + "\n" + `
                       <!--Optional:-->
                       <ser:fechaEmisionDocFiscalReferenciado>${fechaEmisionFacturaRef}</ser:fechaEmisionDocFiscalReferenciado>
                       <!--Optional:-->
-                      <ser:cufeFEReferenciada>${factura.facturaelectronica}</ser:cufeFEReferenciada>
-                      <!--Optional:-->
                       <ser:nroFacturaPapel></ser:nroFacturaPapel>
                       <!--Optional:-->
                       <ser:nroFacturaImpFiscal></ser:nroFacturaImpFiscal>
