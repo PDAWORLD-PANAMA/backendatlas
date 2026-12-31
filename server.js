@@ -5865,7 +5865,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             }
             wtotalprecioneto += wprecioitem;
 
-            console.log("Total Neto acumulado: ", wtotalprecioneto);
+            console.log("Total Neto acumulado:*****    ", wtotalprecioneto);
 
             let wvalorimpuestoitem = 0;
             if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
@@ -5963,6 +5963,8 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         }
         
         console.log("Cargar los valores de Subtotales para generar la factura ");
+        console.log("TotalMontoGravado ", wtotalprecioneto);
+        console.log("Total Itbms ",wtotalitbms);
         
         // ✅ FIX: Corregir totalMontoGravado (debe ser el subtotal neto, no el ITBMS)
         var xmltotal = `<ser:totalesSubTotales>
