@@ -6566,10 +6566,17 @@ console.log(`🔍 [Paso 4] Creando DetallecreditoJson : ...`);
          ? (montoTotal || 0)
          : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * (1 - (d.descuento || 0) / 100)), 0);
 
+ console.log("Suma total de detalles ", montoTotal);   
+ console.log("Total NC ",totalNC);
+
      const impuestoNC = tipoNota === "2"
          ? ((montoTotal || 0) - ((montoTotal || 0) / 1.07))
          : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * (1 - (d.descuento || 0) / 100) * 0.07), 0);
-var resultado = totalNC - impuestoNC
+var resultado = totalNC - impuestoNC 
+console.log("Impuesto de NC ",impuestoNC);
+console.log("Monto Total x 1.07 ", montoTOtal);
+console.log("Resultado  TotalNc  - ImpuestoNc ", resultado);
+
      const nuevaNCHead = await NotaCreditoHead.create({
          nocredito: nocredito,
          nofactura: nofacturaUpper,
