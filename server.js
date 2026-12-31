@@ -6568,10 +6568,13 @@ console.log(`🔍 [Paso 4] Creando DetallecreditoJson : ...`);
 
  console.log("Suma total de detalles ", montoTotal);   
  console.log("Total NC ",totalNC);
-
+var impuestoasignado = 0.0;
+ if (factura.impuesto1 == 0.0){
+    impuestoasignado = 7.0 / 100;
+ }
      const impuestoNC = tipoNota === "2"
-         ? ((montoTotal || 0) - ((montoTotal || 0) / 1.07))
-         : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * (1 - (d.descuento || 0) / 100) * 0.07), 0);
+         ? ((montoTotal || 0) - ((montoTotal || 0) / impuestoasignado))
+         : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * (1 - (d.descuento || 0) / 100) * impuestoasignado), 0);
 var resultado = totalNC - impuestoNC 
 console.log("Impuesto de NC ",impuestoNC);
 console.log("Monto Total x 1.07 ", montoTotal);
@@ -6905,9 +6908,13 @@ for (let det of itemsParaSoap) {
 
     // ✅ Calcular el total de la línea y acumularlo al total de la factura
     wtolinitem = wprecioitem + wvalorimpuestoitem;
-    wtotaldefactura += wtolinitem;
+    console.log("sumando precio + impuesto del item ",wtolinitem);
+    wtotaldefactura += wtolinitem; 
 
-    console.log(`🔍 [Paso 8-3-14] Total acumulado de Factura Nota Credito: "${wtotaldefactura.toFixed(2)}"...`);           
+    console.log("Wtotaldefactura ",wtotaldefactura);
+    console.log("Valor del impuesto ",wvalorimpuestoitem)
+
+    console.log(`🔍 [Paso 8-3-14] Total acumulado de Factura Nota Credito: "${resultado.toFixed(2)}"...`);           
 
     let wpormayor = parseFloat(det.pormayor || 0);
     if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
