@@ -5765,7 +5765,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             const panama = new Date(d.getTime() - 5 * 60 * 60 * 1000);
             return `${panama.getUTCFullYear()}-${String(panama.getUTCMonth() + 1).padStart(2, '0')}-${String(panama.getUTCDate()).padStart(2, '0')}T${String(panama.getUTCHours()).padStart(2, '0')}:${String(panama.getUTCMinutes()).padStart(2, '0')}:${String(panama.getUTCSeconds()).padStart(2, '0')}-05:00`;
         };
-         var wtotalisc = 0;
+        
         const fechaEmision = formatPanamaDate(factura.fechaEmision);
         const fechaSalida = formatPanamaDate(factura.fechaSalida);
 
