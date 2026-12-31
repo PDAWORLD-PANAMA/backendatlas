@@ -5705,7 +5705,6 @@ app.post('/api/quick-replies/:id/use', async (req, res) => {
   }
 });
 
-// ───────── ENVIAR A FACTTORY CORP (SOAP - Placeholder) ─────────
 // ============================================================================
 // 🔹 ENVIAR FACTURA ELECTRÓNICA A FACTTORY CORP (SOAP - CORREGIDO Y FUNCIONAL)
 // ============================================================================
@@ -5741,8 +5740,34 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         
         console.log(" Almacenar las variables de la factura electronica a enviar ");
         const wkimptocontrol = factura.impuesto || 0;
-        const fechaEmision = factura.fechaEmision;
-        const fechaSalida =  factura.fechaSalida;
+        
+        // ✅ FIX CRÍTICO: Validar y formatear fechas antes de usarlas en el XML
+        const formatPanamaDate = (dateInput) => {
+            if (!dateInput) {
+                // Si no hay fecha, usar la fecha actual en formato Panamá
+                const now = new Date();
+                const panama = new Date(now.getTime() - 5 * 60 * 60 * 1000);
+                return `${panama.getUTCFullYear()}-${String(panama.getUTCMonth() + 1).padStart(2, '0')}-${String(panama.getUTCDate()).padStart(2, '0')}T${String(panama.getUTCHours()).padStart(2, '0')}:${String(panama.getUTCMinutes()).padStart(2, '0')}:${String(panama.getUTCSeconds()).padStart(2, '0')}-05:00`;
+            }
+            
+            // Si ya es un string con el formato correcto, retornarlo
+            if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00$/.test(dateInput)) {
+                return dateInput;
+            }
+            
+            // Si es un string de fecha simple (YYYY-MM-DD), convertirlo
+            if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+                return `${dateInput}T00:00:00-05:00`;
+            }
+            
+            // Si es un objeto Date, formatearlo
+            const d = new Date(dateInput);
+            const panama = new Date(d.getTime() - 5 * 60 * 60 * 1000);
+            return `${panama.getUTCFullYear()}-${String(panama.getUTCMonth() + 1).padStart(2, '0')}-${String(panama.getUTCDate()).padStart(2, '0')}T${String(panama.getUTCHours()).padStart(2, '0')}:${String(panama.getUTCMinutes()).padStart(2, '0')}:${String(panama.getUTCSeconds()).padStart(2, '0')}-05:00`;
+        };
+        
+        const fechaEmision = formatPanamaDate(factura.fechaEmision);
+        const fechaSalida = formatPanamaDate(factura.fechaSalida);
 
         let fenaturalezaop = factura.naturalezaoperacion || '01';
         let fetipodocumento = factura.tipodocumento || '01';
@@ -5811,7 +5836,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         
         console.log("Iniciando el for de los detalles de la factura ");
         for (let det of detalles) {
-            let wtotlinitem = 0; // ✅ Nombre consistente para "w total line item"
+            let wtotlinitem = 0;
             
             let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
             let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
@@ -5884,7 +5909,6 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                 var larente = wintermedio.length;
                 var winter2 = 9 - larente;
                 
-                // ✅ FIX 2: .substring(0, 2) en lugar de .take(2) que no existe en JS
                 var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr.substring(0, 2).padEnd(2, '0');
                 
                 console.log("Valor de tasa ", wValornvatasa);
@@ -5896,19 +5920,18 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n`;
             }
             if (wtasaitbms == "02") {
-                // ✅ FIX 3: wvalorisc no estaba definido, se inicializa en 0 para evitar NaN en el XML
-                let wvalorisc = 0; 
+                // ✅ FIX: Usar el valor real de det.valorisc en lugar de hardcodear 0
+                let wvalorisc = parseFloat(det.valorisc || 0);
                 xmlenviartasa = `<ser:tasaITBMS>00</ser:tasaITBMS>\n
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n
                  <ser:tasaISC>${wtasaisc}</ser:tasaISC>\n
-                 <ser:valorISC>${parseFloat(wvalorisc).toFixed(3)}</ser:valorISC>\n`;
+                 <ser:valorISC>${wvalorisc.toFixed(3)}</ser:valorISC>\n`;
             }
 
             xmlenviarlist += xmlenviartasa;
             xmlenviarlist += `</ser:item>\n`;
         }
         
-        // ✅ FIX PRINCIPAL: Se corrigió el typo 'wtotaldefacturas' a 'wtotaldefactura'
         wtotaldefactura = wtotalprecioneto + wtotalitbms;
         
         console.log("Total de Factura (Neto + ITBMS): ", wtotaldefactura);
@@ -5917,7 +5940,6 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         var fefechavenceplazo = "x";
         var fecuotadepagocre = 0;
         
-        // Validaciones de seguridad por si las funciones no están importadas en este archivo
         var fechasistema = typeof formatLocalYmd === 'function' ? formatLocalYmd(new Date()) : new Date().toISOString().slice(0, 10);
         var s2x = 0;
         var fevalorcuota = parseFloat(wtotaldefactura).toFixed(2);
@@ -5941,10 +5963,12 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         }
         
         console.log("Cargar los valores de Subtotales para generar la factura ");
+        
+        // ✅ FIX: Corregir totalMontoGravado (debe ser el subtotal neto, no el ITBMS)
         var xmltotal = `<ser:totalesSubTotales>
 <ser:totalPrecioNeto>${wtotalprecioneto.toFixed(2)}</ser:totalPrecioNeto>
 <ser:totalITBMS>${wtotalitbms.toFixed(2)}</ser:totalITBMS>
-<ser:totalMontoGravado>${wtotalitbms.toFixed(2)}</ser:totalMontoGravado>
+<ser:totalMontoGravado>${wtotalprecioneto.toFixed(2)}</ser:totalMontoGravado>
 <ser:totalFactura>${wtotaldefactura.toFixed(2)}</ser:totalFactura><ser:totalValorRecibido>${wtotaldefactura.toFixed(2)}</ser:totalValorRecibido>
 <ser:tiempoPago>${fetiempopago}</ser:tiempoPago><ser:nroItems>${detalles.length}</ser:nroItems>
 <ser:totalTodosItems>${wtotaldefactura.toFixed(2)}</ser:totalTodosItems>
@@ -5973,6 +5997,9 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let xmltotcierre = `\n</ser:totalesSubTotales></tem:documento></tem:Enviar></soapenv:Body></soapenv:Envelope>`;
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
+        // ✅ DEBUG: Log the XML being sent (optional, comment out in production)
+        // console.log("XML enviado a TheFactory:", xmlenviar);
+
         // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
         let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         
@@ -5980,6 +6007,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos
 
         try {
+            console.log("Enviando SOAP a TheFactory...");
             const soapResponse = await fetch(soapUrl, {
                 method: 'POST',
                 body: xmlenviar,
