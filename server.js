@@ -6574,7 +6574,7 @@ console.log(`🔍 [Paso 4] Creando DetallecreditoJson : ...`);
          : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * (1 - (d.descuento || 0) / 100) * 0.07), 0);
 var resultado = totalNC - impuestoNC 
 console.log("Impuesto de NC ",impuestoNC);
-console.log("Monto Total x 1.07 ", montoTOtal);
+console.log("Monto Total x 1.07 ", montoTotal);
 console.log("Resultado  TotalNc  - ImpuestoNc ", resultado);
 
      const nuevaNCHead = await NotaCreditoHead.create({
