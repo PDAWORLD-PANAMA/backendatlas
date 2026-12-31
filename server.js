@@ -7090,6 +7090,10 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
          protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
      };
 
+     console.log("Resultado de la Nc the THEFACTORY ");
+     console.log("CuFE Creado NC ", resultadoSOAP.cufeHandle);
+     console.log("Codigo Handle ",resultadoSOAP.codigoHandle);   
+
      // 8. VALIDAR, ACTUALIZAR BD Y RESPONDER
      if (resultadoSOAP.codigoHandle === "200") {
                     const ncActualizada = await NotaCreditoHead.findByIdAndUpdate(
@@ -7329,11 +7333,11 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         const totalND = tipoNota === "2"
             ? (montoTotal || 0)
             : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0)), 0);
-
+console.log("🔍 TotalND:", totalND);
         const impuestoND = tipoNota === "2"
             ? ((montoTotal || 0) - ((montoTotal || 0) / 1.07))
             : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * 0.07), 0);
-
+console.log("🔍 Impuesto ND :", impuestoND);
         const nuevaNDHead = await NotaDebitoHead.create({
             nodebito: nodebito,
             nofactura: nofacturaUpper,
@@ -7682,6 +7686,9 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
             fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
             protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
         };
+console.log("Resultado de la ND the THEFACTORY ");
+     console.log("CuFE Creado ND ", resultadoSOAP.cufeHandle);
+     console.log("Codigo Handle ",resultadoSOAP.codigoHandle);   
 
         // 8. VALIDAR, ACTUALIZAR BD Y RESPONDER
         if (resultadoSOAP.codigoHandle === "200") {
