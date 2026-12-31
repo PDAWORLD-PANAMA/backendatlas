@@ -6914,7 +6914,7 @@ for (let det of itemsParaSoap) {
     console.log("Wtotaldefactura ",wtotaldefactura);
     console.log("Valor del impuesto ",wvalorimpuestoitem)
 
-    console.log(`🔍 [Paso 8-3-14] Total acumulado de Factura Nota Credito: "${resultado.toFixed(2)}"...`);           
+    console.log(`🔍 [Paso 8-3-14] Total acumulado de Factura Nota Credito: "${wtotaldefactura.toFixed(2)}"...`);           
 
     let wpormayor = parseFloat(det.pormayor || 0);
     if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
@@ -7146,12 +7146,12 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
 
              console.error(`🔴 ERROR SOAP TheFactory [${finalCode}]: ${finalMessage}`);
 
-             return res.status(400).json({
-                 success: false,
-                 message: `Rechazada por TheFactory [${finalCode}]: ${finalMessage}`,
-                 data: null,
-                 rawXml: bodyXml // Enviamos el XML crudo al frontend (Kotlin) para debug
-             });
+           // In the Nota de Crédito endpoint, replace the error response:
+return res.status(400).json({
+    success: false,
+    message: `Rechazada por TheFactory [${finalCode}]: ${finalMessage}`,
+    data: null
+});
      }
 
 } catch (error) {
@@ -7729,11 +7729,12 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
             });
         } else {
             await NotaDebitoHead.findByIdAndUpdate(nuevaNDHead._id, { $set: { estado: 'Rechazada' } });
-            return res.status(400).json({
-                success: false,
-                message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,
-                data: null
-            });
+           // And for Nota de Débito endpoint, same fix:
+return res.status(400).json({
+    success: false,
+    message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,
+    data: null
+});
         }
     } catch (error) {
         console.error('❌ Error enviar-Thefactory NotaDebito:', error);
