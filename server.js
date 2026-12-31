@@ -5975,7 +5975,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                     : new Date().toISOString();
             }
         }
- var wtotalmontogravado = parseFloat(wtotalitbms) + parseFloat(wtotalisc);
+  wtotalmontogravado = parseFloat(wtotalitbms) + parseFloat(wtotalisc);
         console.log("Cargar los valores de Subtotales para generar la factura ");
         console.log("TotalMontoGravado ", wtotalmontogravado);
         console.log("Total Itbms ",wtotalitbms);
