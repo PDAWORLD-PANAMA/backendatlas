@@ -5709,19 +5709,19 @@ app.post('/api/quick-replies/:id/use', async (req, res) => {
 // 🔹 ENVIAR FACTURA ELECTRÓNICA A FACTTORY CORP (SOAP - CORREGIDO Y FUNCIONAL)
 // ============================================================================
 app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) => {
-    // ✅ FIX 1: Declarado al principio para evitar ReferenceError en los bloques catch
-    let timeoutId; 
-    
+    let timeoutId;
+
     try {
         const { nofactura } = req.params;
         const nofacturaUpper = nofactura.toUpperCase();
+
         console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
         console.log(" Cargarr Cabecera de la factura creada ");
-        
+
         // 1. OBTENER DATOS DESDE ATLAS DB
         const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
         if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
-        
+
         console.log("Cargar detalle de la factura creada ");
         const detalles = await FacturaDetalle.find({ nofactura: nofacturaUpper });
         if (!detalles || detalles.length === 0) return res.status(400).json({ success: false, message: 'La factura no tiene detalles' });
@@ -5731,41 +5731,36 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
 
         const tablaUbicacion = await Ubicacion.find({});
         console.log("Cargar Tabla de Ubicación ");
-        
-        // 2. PREPARAR VARIABLES (Mapeo desde tu Schema de Mongoose)
+
+        // 2. PREPARAR VARIABLES
         const escapeXml = (unsafe) => {
             if (!unsafe) return '';
             return String(unsafe).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
         };
-        
+
         console.log(" Almacenar las variables de la factura electronica a enviar ");
         const wkimptocontrol = factura.impuesto || 0;
-        
-        // ✅ FIX CRÍTICO: Validar y formatear fechas antes de usarlas en el XML
+
         const formatPanamaDate = (dateInput) => {
             if (!dateInput) {
-                // Si no hay fecha, usar la fecha actual en formato Panamá
                 const now = new Date();
                 const panama = new Date(now.getTime() - 5 * 60 * 60 * 1000);
                 return `${panama.getUTCFullYear()}-${String(panama.getUTCMonth() + 1).padStart(2, '0')}-${String(panama.getUTCDate()).padStart(2, '0')}T${String(panama.getUTCHours()).padStart(2, '0')}:${String(panama.getUTCMinutes()).padStart(2, '0')}:${String(panama.getUTCSeconds()).padStart(2, '0')}-05:00`;
             }
-            
-            // Si ya es un string con el formato correcto, retornarlo
+
             if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00$/.test(dateInput)) {
                 return dateInput;
             }
-            
-            // Si es un string de fecha simple (YYYY-MM-DD), convertirlo
+
             if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
                 return `${dateInput}T00:00:00-05:00`;
             }
-            
-            // Si es un objeto Date, formatearlo
+
             const d = new Date(dateInput);
             const panama = new Date(d.getTime() - 5 * 60 * 60 * 1000);
             return `${panama.getUTCFullYear()}-${String(panama.getUTCMonth() + 1).padStart(2, '0')}-${String(panama.getUTCDate()).padStart(2, '0')}T${String(panama.getUTCHours()).padStart(2, '0')}:${String(panama.getUTCMinutes()).padStart(2, '0')}:${String(panama.getUTCSeconds()).padStart(2, '0')}-05:00`;
         };
-        
+
         const fechaEmision = formatPanamaDate(factura.fechaEmision);
         const fechaSalida = formatPanamaDate(factura.fechaSalida);
 
@@ -5774,37 +5769,37 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let fetipoventa = factura.tipoventa || '1';
         let fetipoclientefe = factura.tipoclientefe || '01';
         let fetipocontribuyente = factura.tipocontribuyente || '1';
-        
+
         let ferucprt = factura.ruccliente || '';
         let fedigiverificaprt = factura.digitoverificadoruc || '';
         let ferazonsocialprt = factura.razonsocial || '';
         let fedireccionprt = factura.direccioncontribuyente || '';
         let feemailprt = factura.correocliefe || '';
-        
+
         let fenundocfiscal = factura.nofactura;
         var fetiempopago = "1";
-        var feubicacion = "8-8-6"; 
-        var feprovincia = "PANAMA"; 
-        var fedistrito = "PANAMA"; 
+        var feubicacion = "8-8-6";
+        var feprovincia = "PANAMA";
+        var fedistrito = "PANAMA";
         var fecorregimiento = "BETHANIA";
-        
+
         if (fetipoclientefe === "03") {
             feubicacion = factura.ubicacionid || feubicacion;
             const ubi = tablaUbicacion.find(u => u.ubicacionid === feubicacion);
-            if (ubi) { 
-                feprovincia = ubi.provincia; 
-                fedistrito = ubi.distrito; 
-                fecorregimiento = ubi.corregimiento; 
+            if (ubi) {
+                feprovincia = ubi.provincia;
+                fedistrito = ubi.distrito;
+                fecorregimiento = ubi.corregimiento;
             }
         }
 
         let fesucursalemisor = empresa.codigosucemisor || "001";
         let fetokenempresa = (empresa.tokenempresa || "").trim();
         let fetokenclave = (empresa.tokenclave || "").trim();
-        
+
         console.log(" Cargar el SOAP ");
-        
-        // 3. CONSTRUIR XML SOAP (Sintaxis XML corregida)
+
+        // 3. CONSTRUIR XML SOAP
         let xmlniv1 = `
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:ser="http://schemas.datacontract.org/2004/07/Services.ObjComprobante.v1_0">
 <soapenv:Header/><soapenv:Body><tem:Enviar>
@@ -5832,12 +5827,13 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
 
         let xmlistseg = "\n<ser:listaItems>\n";
         let xmlenviarlist = "";
-        let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0,  wtotalmontogravado = 0;
-        
+        let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0, wtotalmontogravado = 0;
+
         console.log("Iniciando el for de los detalles de la factura ");
+
         for (let det of detalles) {
             let wtotlinitem = 0;
-            
+
             let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
             let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
 
@@ -5856,48 +5852,49 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             if (wcodimpuesto2 !== 0) wtasaitbms = "02";
             if (wcodimpuesto3 !== 0) wtasaitbms = "03";
 
-            let wvalordesc = 0; 
+            let wvalordesc = 0;
             let wprecioitem = wpreciowk * wcantidaditem;
-            
+
             if (descpor > 0) {
                 wvalordesc = wpreciowk * descpor;
                 wtotaldescuento += wvalordesc;
-                wprecioitem = (wpreciowk - wvalordesc) * wcantidaditem
-
+                wprecioitem = (wpreciowk - wvalordesc) * wcantidaditem;
             }
-           
+
             wtotalprecioneto += wprecioitem;
             console.log("Total Neto acumulado:*****    ", wtotalprecioneto);
-             var wvalorimpuestoitem = 0;
+
+            var wvalorimpuestoitem = 0;
             var wvalorimpuestoitem2 = 0;
             var wvalorimpuestoitem3 = 0;
 
-            
             if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
             wvalorimpuestoitem = parseFloat(wvalorimpuestoitem.toFixed(2));
 
-            if (parseFloat(wkimptocontrol) === 0) { 
-                wtasaitbms = "00"; 
-                wvalorimpuestoitem = 0; 
+            if (parseFloat(wkimptocontrol) === 0) {
+                wtasaitbms = "00";
+                wvalorimpuestoitem = 0;
             }
+
             if (wtasaitbms === "01") wtotalitbms += parseFloat(wvalorimpuestoitem);
 
             if (wtasaitbms == "02") {
                 wvalorimpuestoitem2 = parseFloat(wtasaisc);
             }
+
             if (wtasaitbms == "03") {
                 wvalorimpuestoitem3 = parseFloat(wcodimpuesto3) / 100;
             }
+
             var wvalorisc = parseFloat(wprecioitem) * parseFloat(wtasaisc);
             wtotlinitem = wprecioitem;
+
             if (wtasaitbms === "01") wtotlinitem += wvalorimpuestoitem;
 
             let wpormayor = parseFloat(det.pormayor || 0);
             if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
             let wentrega = wpormayor * wcantidaditem;
 
-
-            
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
 <ser:codigo>${escapeXml(det.codproducto)}</ser:codigo><ser:unidadMedida>und</ser:unidadMedida>
@@ -5912,29 +5909,32 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             xmlenviarlist += `<ser:infoItem>modelo : ${escapeXml(det.modelo)}   ${escapeXml(det.acabados)}</ser:infoItem>
 <ser:precioUnitario>${wpreciowk.toFixed(2)}</ser:precioUnitario><ser:precioUnitarioDescuento>${wvalordesc.toFixed(2)}</ser:precioUnitarioDescuento>
 <ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtotlinitem.toFixed(2)}</ser:valorTotal>\n`;
+
             var wvalorisc = 0;
             console.log(" WTASAITBMS ", wtasaitbms);
             var xmlenviartasa = "";
-            
+
             if (wtasaitbms == "01") {
                 var wparinter = Math.floor(wvalorimpuestoitem);
                 var wintermedio = wparinter.toString();
                 var decimalStr = wvalorimpuestoitem.toString().split('.')[1] || '00';
                 var larente = wintermedio.length;
                 var winter2 = 9 - larente;
-                
+
                 var wValornvatasa = "0".repeat(winter2) + wintermedio + "." + decimalStr.substring(0, 2).padEnd(2, '0');
-                
+
                 console.log("Valor de tasa ", wValornvatasa);
+
                 xmlenviartasa = `<ser:tasaITBMS>${wtasaitbms}</ser:tasaITBMS>\n
                  <ser:valorITBMS>${wValornvatasa}</ser:valorITBMS>\n`;
             }
+
             if (wtasaitbms == "00") {
                 xmlenviartasa = `<ser:tasaITBMS>00</ser:tasaITBMS>\n
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n`;
             }
+
             if (wtasaitbms == "02") {
-                // ✅ FIX: Usar el valor real de det.valorisc en lugar de hardcodear 0
                 wvalorisc = parseFloat(det.valorisc || 0);
                 xmlenviartasa = `<ser:tasaITBMS>00</ser:tasaITBMS>\n
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n
@@ -5945,15 +5945,15 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             xmlenviarlist += xmlenviartasa;
             xmlenviarlist += `</ser:item>\n`;
         }
-        
+
         wtotaldefactura = wtotalprecioneto + wtotalitbms;
-        
+
         console.log("Total de Factura (Neto + ITBMS): ", wtotaldefactura);
 
         let xmlfinitems = `</ser:listaItems>`;
         var fefechavenceplazo = "x";
         var fecuotadepagocre = 0;
-        
+
         var fechasistema = typeof formatLocalYmd === 'function' ? formatLocalYmd(new Date()) : new Date().toISOString().slice(0, 10);
         var s2x = 0;
         var fevalorcuota = parseFloat(wtotaldefactura).toFixed(2);
@@ -5965,6 +5965,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             fetiempopago = "2";
 
             const dias = typeof CONDICIONES_DIAS !== 'undefined' ? CONDICIONES_DIAS[factura.condiciones] : null;
+
             if (dias && typeof dayjs !== 'undefined') {
                 const base = factura.fechafactura ? dayjs(factura.fechafactura) : dayjs();
                 fefechavenceplazo = base.add(dias, "day").utcOffset(-300).format();
@@ -5975,12 +5976,13 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                     : new Date().toISOString();
             }
         }
-  wtotalmontogravado = parseFloat(wtotalitbms) + parseFloat(wtotalisc);
+
+        wtotalmontogravado = parseFloat(wtotalitbms) + parseFloat(wtotalisc);
+
         console.log("Cargar los valores de Subtotales para generar la factura ");
         console.log("TotalMontoGravado ", wtotalmontogravado);
-        console.log("Total Itbms ",wtotalitbms);
-        
-        // ✅ FIX: Corregir totalMontoGravado (debe ser el subtotal neto, no el ITBMS)
+        console.log("Total Itbms ", wtotalitbms);
+
         var xmltotal = `<ser:totalesSubTotales>
 <ser:totalPrecioNeto>${wtotalprecioneto.toFixed(2)}</ser:totalPrecioNeto>
 <ser:totalITBMS>${wtotalitbms.toFixed(2)}</ser:totalITBMS>
@@ -5992,18 +5994,21 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
 <ser:valorCuotaPagada>${wtotaldefactura.toFixed(2)}</ser:valorCuotaPagada></ser:formaPago></ser:listaFormaPago>\n`;
 
         var xmlcreditopago = "";
-        if (factura.condiciones != "1"){
-           xmlcreditopago = `<ser:listaPagoPlazo>
+
+        if (factura.condiciones != "1") {
+            xmlcreditopago = `<ser:listaPagoPlazo>
                   <ser:pagoPlazo>
                      <ser:fechaVenceCuota>${fefechavenceplazo}</ser:fechaVenceCuota>
                      <ser:valorCuota>${fecuotadepagocre}</ser:valorCuota>
                   </ser:pagoPlazo>
                </ser:listaPagoPlazo>\n`;
-            xmltotal = xmltotal + xmlcreditopago;           
+
+            xmltotal = xmltotal + xmlcreditopago;
         }
-        
-        let xmlineareten = ""; 
+
+        let xmlineareten = "";
         let montoreten = 0;
+
         if (factura.retenedor && factura.retenedor !== "0") {
             let tasareten = ["1", "3"].includes(factura.retenedor) ? 100 : (["2", "4", "7"].includes(factura.retenedor) ? 50 : 0);
             montoreten = wtotalitbms * (tasareten / 100);
@@ -6013,17 +6018,19 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let xmltotcierre = `\n</ser:totalesSubTotales></tem:documento></tem:Enviar></soapenv:Body></soapenv:Envelope>`;
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
-        // ✅ DEBUG: Log the XML being sent (optional, comment out in production)
-        // console.log("XML enviado a TheFactory:", xmlenviar);
-
-        // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
+        // 4. EJECUTAR LLAMADA SOAP
         let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-        
+
         const controller = new AbortController();
-        timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos
+        const soapTimeoutMs = Number(process.env.THEFACTORY_TIMEOUT_MS) || 120000;
+        const soapStartedAt = Date.now();
+
+        // Timeout para conexión + descarga completa de la respuesta SOAP.
+        timeoutId = setTimeout(() => controller.abort(), soapTimeoutMs);
 
         try {
             console.log("Enviando SOAP a TheFactory...");
+
             const soapResponse = await fetch(soapUrl, {
                 method: 'POST',
                 body: xmlenviar,
@@ -6035,12 +6042,22 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                 signal: controller.signal
             });
 
-            clearTimeout(timeoutId);
-
-            if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
-
+            // IMPORTANTE: leer todo el body antes de limpiar el timeout.
             const bodyXml = await soapResponse.text();
-            
+
+            console.log(`Respuesta SOAP completa recibida en ${Date.now() - soapStartedAt} ms`);
+
+            clearTimeout(timeoutId);
+            timeoutId = undefined;
+
+            if (!soapResponse.ok) {
+                throw new Error(`SOAP failed with status ${soapResponse.status}: ${bodyXml.slice(0, 1000)}`);
+            }
+
+            if (!bodyXml || !bodyXml.trim()) {
+                throw new Error('TheFactory devolvió una respuesta SOAP vacía');
+            }
+
             const extractTag = (xml, tag) => {
                 const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
                 const match = xml.match(regex);
@@ -6055,13 +6072,13 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                 fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
                 protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
             };
-            
+
             console.log("Conseguir la respuesta del SOAP ", resultadoSOAP);
             console.log("Codigo Handle >>>>>>>>>  ", resultadoSOAP.codigoHandle);
 
             if (resultadoSOAP.codigoHandle === "200") {
                 const today = new Date().toISOString().slice(0, 10);
-                
+
                 const facturaActualizada = await FacturaHead.findByIdAndUpdate(
                     factura._id,
                     {
@@ -6078,26 +6095,28 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                     },
                     { returnDocument: 'after' }
                 );
-                
+
                 console.log("LLamar a descontar el folio ");
+
                 if (typeof descontarFolioPAC === 'function') {
                     await descontarFolioPAC();
                 }
-                
+
                 return res.status(200).json({
                     success: true,
                     message: 'Factura electrónica aceptada por TheFactory',
-                    data: facturaActualizada 
+                    data: facturaActualizada
                 });
-                
+
             } else {
                 console.log(" Entrando a Rechaza por codigo no 200 ");
+
                 await FacturaHead.findByIdAndUpdate(
-                    factura._id, 
+                    factura._id,
                     { $set: { estado: 'Rechazada' } },
                     { returnDocument: 'after' }
                 );
-                
+
                 for (const det of detalles) {
                     if (det.codproducto) {
                         await Inventariosede.findOneAndUpdate(
@@ -6107,42 +6126,54 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                         );
                     }
                 }
-                
+
                 return res.status(400).json({
                     success: false,
                     message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,
                     data: null
                 });
             }
-            
+
         } catch (error) {
-            if (timeoutId) clearTimeout(timeoutId); 
-            
-            if (error.name === 'AbortError') {
-                console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
-                return res.status(504).json({ 
-                    success: false, 
-                    message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.' 
+            if (timeoutId) clearTimeout(timeoutId);
+
+            if (controller.signal.aborted || error.name === 'AbortError') {
+                console.error(`⏰ TIMEOUT: TheFactory no completó la respuesta SOAP en ${soapTimeoutMs} ms`);
+
+                return res.status(504).json({
+                    success: false,
+                    message: `Timeout: TheFactory no completó la respuesta en ${Math.round(soapTimeoutMs / 1000)} segundos. Verifique el estado de la factura antes de volver a enviarla.`
                 });
             }
-            
-            console.error('❌ Error enviar-Thefactory:', error);
-            return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
-        } 
 
-    } catch (error) {
-        if (timeoutId) clearTimeout(timeoutId); 
-        
-        if (error.name === 'AbortError') {
-            console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
-            return res.status(504).json({ 
-                success: false, 
-                message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.' 
+            console.error('❌ Error enviar-Thefactory:', error);
+
+            return res.status(500).json({
+                success: false,
+                message: 'Error interno',
+                error: error.message
             });
         }
-        
+
+    } catch (error) {
+        if (timeoutId) clearTimeout(timeoutId);
+
+        if (error.name === 'AbortError') {
+            console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
+
+            return res.status(504).json({
+                success: false,
+                message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.'
+            });
+        }
+
         console.error('❌ Error enviar-Thefactory:', error);
-        return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
+
+        return res.status(500).json({
+            success: false,
+            message: 'Error interno',
+            error: error.message
+        });
     }
 });
 //
