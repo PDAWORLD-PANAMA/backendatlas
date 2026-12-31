@@ -5765,7 +5765,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             const panama = new Date(d.getTime() - 5 * 60 * 60 * 1000);
             return `${panama.getUTCFullYear()}-${String(panama.getUTCMonth() + 1).padStart(2, '0')}-${String(panama.getUTCDate()).padStart(2, '0')}T${String(panama.getUTCHours()).padStart(2, '0')}:${String(panama.getUTCMinutes()).padStart(2, '0')}:${String(panama.getUTCSeconds()).padStart(2, '0')}-05:00`;
         };
-        
+         var wtotalisc = 0;
         const fechaEmision = formatPanamaDate(factura.fechaEmision);
         const fechaSalida = formatPanamaDate(factura.fechaSalida);
 
@@ -5898,7 +5898,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             xmlenviarlist += `<ser:infoItem>modelo : ${escapeXml(det.modelo)}   ${escapeXml(det.acabados)}</ser:infoItem>
 <ser:precioUnitario>${wpreciowk.toFixed(2)}</ser:precioUnitario><ser:precioUnitarioDescuento>${wvalordesc.toFixed(2)}</ser:precioUnitarioDescuento>
 <ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtotlinitem.toFixed(2)}</ser:valorTotal>\n`;
-            
+            var wvalorisc = 0;
             console.log(" WTASAITBMS ", wtasaitbms);
             var xmlenviartasa = "";
             
@@ -5921,7 +5921,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
             }
             if (wtasaitbms == "02") {
                 // ✅ FIX: Usar el valor real de det.valorisc en lugar de hardcodear 0
-                let wvalorisc = parseFloat(det.valorisc || 0);
+                wvalorisc = parseFloat(det.valorisc || 0);
                 xmlenviartasa = `<ser:tasaITBMS>00</ser:tasaITBMS>\n
                  <ser:valorITBMS>0.00</ser:valorITBMS>\n
                  <ser:tasaISC>${wtasaisc}</ser:tasaISC>\n
@@ -5961,16 +5961,16 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
                     : new Date().toISOString();
             }
         }
-        
+ var wtotalmontogravado = parseFloat(wtotalitbms) + parseFloat(wtotalisc);
         console.log("Cargar los valores de Subtotales para generar la factura ");
-        console.log("TotalMontoGravado ", wtotalprecioneto);
+        console.log("TotalMontoGravado ", wtotalmontogravado);
         console.log("Total Itbms ",wtotalitbms);
         
         // ✅ FIX: Corregir totalMontoGravado (debe ser el subtotal neto, no el ITBMS)
         var xmltotal = `<ser:totalesSubTotales>
 <ser:totalPrecioNeto>${wtotalprecioneto.toFixed(2)}</ser:totalPrecioNeto>
 <ser:totalITBMS>${wtotalitbms.toFixed(2)}</ser:totalITBMS>
-<ser:totalMontoGravado>${wtotalprecioneto.toFixed(2)}</ser:totalMontoGravado>
+<ser:totalMontoGravado>${wtotalmontogravado.toFixed(2)}</ser:totalMontoGravado>
 <ser:totalFactura>${wtotaldefactura.toFixed(2)}</ser:totalFactura><ser:totalValorRecibido>${wtotaldefactura.toFixed(2)}</ser:totalValorRecibido>
 <ser:tiempoPago>${fetiempopago}</ser:tiempoPago><ser:nroItems>${detalles.length}</ser:nroItems>
 <ser:totalTodosItems>${wtotaldefactura.toFixed(2)}</ser:totalTodosItems>
