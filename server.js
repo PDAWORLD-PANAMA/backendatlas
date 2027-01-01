@@ -6883,7 +6883,7 @@ xmlniv1 =  xmlniv1 + "\n" + `
                       <!--Optional:-->
                       <ser:fechaEmisionDocFiscalReferenciado>${fechaEmisionFacturaRef}</ser:fechaEmisionDocFiscalReferenciado>
                       <!--Optional:-->
-                      <ser:nroFacturaPapel></ser:nroFacturaPapel>
+                      <ser:nroFacturaPapel>1</ser:nroFacturaPapel>
                    </ser:docFiscalReferenciado>
                 </ser:listaDocsFiscalReferenciados>
             </ser:datosTransaccion>`   
