@@ -6018,6 +6018,8 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let xmltotcierre = `\n</ser:totalesSubTotales></tem:documento></tem:Enviar></soapenv:Body></soapenv:Envelope>`;
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
+        console.log("LLamar al SoapUrl ");
+        console.log("SOAP ENVIADO ",xmlenviar)
         // 4. EJECUTAR LLAMADA SOAP
         let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
 
@@ -6876,6 +6878,8 @@ console.log(`🔍 [Paso 7] Asignando la variable xmlnivel 1 de NotaCredito  : ..
 <ser:pais>PA</ser:pais>
 </ser:cliente>`
  console.log(`🔍 [Paso 8-1] Iniciando la parte de listaItems o sea los detalles  : ...`);
+ console.log("Tipo de nota 1 = 04 Credito  ",tipoNota);
+if (tipoNota === "1"){
 xmlniv1 =  xmlniv1 + "\n" + `
                    <ser:listaDocsFiscalReferenciados>
                    <!--Zero or more repetitions:-->
@@ -6883,10 +6887,12 @@ xmlniv1 =  xmlniv1 + "\n" + `
                       <!--Optional:-->
                       <ser:fechaEmisionDocFiscalReferenciado>${fechaEmisionFacturaRef}</ser:fechaEmisionDocFiscalReferenciado>
                       <!--Optional:-->
-                      <ser:nroFacturaPapel>1</ser:nroFacturaPapel>
+                      <ser:nroFacturaPapel></ser:nroFacturaPapel>
+                      <ser:nroFacturaImpFiscal></ser:nroFacturaImpFiscal>
                    </ser:docFiscalReferenciado>
-                </ser:listaDocsFiscalReferenciados>
-            </ser:datosTransaccion>`   
+                </ser:listaDocsFiscalReferenciados> `
+}               
+xmlniv1 =  xmlniv1 + "\n" + `</ser:datosTransaccion>`   
      let xmlistseg = "\n" + `<ser:listaItems>` + "\n";
      let xmlenviarlist = "";
      let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0;
@@ -7130,7 +7136,8 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
          var  xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + xmlfinitems +  xmltotal + xmlplazo + xmltotcierre;
       }
      
-
+console.log("LLamar al SoapUrl ");
+console.log("SOAP ENVIADO ",xmlenviar)
      // 7. EJECUTAR LLAMADA SOAP
      let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
      const soapResponse = await fetch(soapUrl, {
