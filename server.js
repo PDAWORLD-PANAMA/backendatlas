@@ -7047,40 +7047,32 @@ var fecuotadepagocre = 0;
 var s2x = 0;
 if (factura.condiciones != "1"){
     if (factura.condiciones == "2"){
-        var myCurrentDate = new Date();
-        var myPastDate =  new Date(myCurrentDate);
-        var fechanumero = myPastDate.setDate(myPastDate.getDate() + 30);
-        var s2x = new Date(fechanumero).toLocaleDateString("en-US");
-         let todayvence = dayjs(s2x);
-        fefechavenceplazo = todayvence.format();
+         let fefechavenceplazo = dayjs()
+        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
+        .add(30, 'day')             // Adds exactly 30 days to the current date/time
+         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
         fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
     }
     if (factura.condiciones == "3"){
-        var myCurrentDate = new Date();
-        var myPastDate =  new Date(myCurrentDate);
-        var fechanumero = myPastDate.setDate(myPastDate.getDate() + 45);
-        var s2x = new Date(fechanumero).toLocaleDateString("en-US");
-        let todayvence = dayjs(s2x);
-        fefechavenceplazo = todayvence.format();
+        let fefechavenceplazo = dayjs()
+        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
+        .add(45, 'day')             // Adds exactly 30 days to the current date/time
+         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
         fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
     }
     if (factura.condiciones == "4"){
-        var myCurrentDate = new Date();
-        var myPastDate =  new Date(myCurrentDate);
-        var fechanumero = myPastDate.setDate(myPastDate.getDate() + 60);
-        var s2x = new Date(fechanumero).toLocaleDateString("en-US");
-        let todayvence = dayjs(s2x);
-        fefechavenceplazo = todayvence.format();
+        let fefechavenceplazo = dayjs()
+        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
+        .add(60, 'day')             // Adds exactly 30 days to the current date/time
+         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
         fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
 
     }
     if (factura.condiciones == "5"){
-        var myCurrentDate = new Date();
-        var myPastDate =  new Date(myCurrentDate);
-        var fechanumero = myPastDate.setDate(myPastDate.getDate() + 90);
-        var s2x = new Date(fechanumero).toLocaleDateString("en-US");
-        let todayvence = dayjs(s2x);
-        fefechavenceplazo = todayvence.format();
+        let fefechavenceplazo = dayjs()
+        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
+        .add(90, 'day')             // Adds exactly 30 days to the current date/time
+         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
         fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
     }
  }
