@@ -7099,20 +7099,43 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
      if (factura.condiciones != "1"){
          var  xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + xmlfinitems +  xmltotal + xmlplazo + xmltotcierre;
       }
-     
+ console.log("📦 [Paso 12.1] Longitud del XML a enviar:", xmlenviar.length, "caracteres");    
 console.log("LLamar al SoapUrl ");
 console.log("SOAP ENVIADO ",xmlenviar)
-     // 7. EJECUTAR LLAMADA SOAP
-     let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-     const soapResponse = await fetch(soapUrl, {
-         method: 'POST',
-         body: xmlenviar,
-         headers: {
-             'User-Agent': 'NODEJS-FETCH',
-             'Content-Type': 'text/xml;charset=utf-8',
-             'SOAPAction': 'http://tempuri.org/IService/Enviar'
-         }
-     });
+
+
+ console.log("📦 [Paso 12.1] Longitud del XML a enviar:", xmlenviar.length, "caracteres");
+
+     // 7. EJECUTAR LLAMADA SOAP CON TIMEOUT (CRÍTICO PARA EVITAR QUE SE CUELGUE)
+     const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+     
+     // ✅ CORRECCIÓN 2: AbortController para evitar que fetch se cuelgue indefinidamente
+     const controller = new AbortController();
+     const timeoutId = setTimeout(() => {
+         console.error("⏱️ [Paso 12.2] TIMEOUT: La petición a The Factory tardó más de 30 segundos y fue cancelada.");
+         controller.abort();
+     }, 30000); // 30 segundos de timeout
+
+     let soapResponse;
+     try {
+         soapResponse = await fetch(soapUrl, {
+             method: 'POST',
+             body: xmlenviar,
+             headers: {
+                 'User-Agent': 'NODEJS-FETCH',
+                 'Content-Type': 'text/xml;charset=utf-8',
+                 'SOAPAction': 'http://tempuri.org/IService/Enviar'
+             },
+             signal: controller.signal // ✅ Esto activa el timeout
+         });
+         clearTimeout(timeoutId); // Limpiar el timeout si la respuesta llega a tiempo
+     } catch (fetchError) {
+         clearTimeout(timeoutId);
+         console.error("❌ [Paso 12.3] Error de red o timeout en fetch:", fetchError.message);
+         throw new Error(`Fallo de conexión con The Factory: ${fetchError.message}`);
+     }
+
+     console.log("✅ [Paso 13] Respuesta HTTP recibida. Status:", soapResponse.status);
 
      console.log("Soap Respuesta ",soapResponse);
 
