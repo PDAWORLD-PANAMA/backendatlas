@@ -7043,39 +7043,11 @@ if (codtasaisc == "01" || codtasaisc == "02" || codtasaisc == "03" || codtasaisc
 //
 console.log(`🔍 [Paso 10] Finalizar el comando de definicion de /serListaItems ...`);
 var fefechavenceplazo = "x";
-var fecuotadepagocre = 0;
-var s2x = 0;
-if (factura.condiciones != "1"){
-    if (factura.condiciones == "2"){
-         let fefechavenceplazo = dayjs()
+fefechavenceplazo = dayjs()
         .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
         .add(30, 'day')             // Adds exactly 30 days to the current date/time
          .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
-        fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
-    }
-    if (factura.condiciones == "3"){
-        let fefechavenceplazo = dayjs()
-        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
-        .add(45, 'day')             // Adds exactly 30 days to the current date/time
-         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
-        fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
-    }
-    if (factura.condiciones == "4"){
-        let fefechavenceplazo = dayjs()
-        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
-        .add(60, 'day')             // Adds exactly 30 days to the current date/time
-         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
-        fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
 
-    }
-    if (factura.condiciones == "5"){
-        let fefechavenceplazo = dayjs()
-        .tz("America/Bogota")       // Forces the -05:00 offset. (You can change this to "America/Lima", "America/Guayaquil", or "America/New_York" depending on your exact region)
-        .add(90, 'day')             // Adds exactly 30 days to the current date/time
-         .format('YYYY-MM-DDTHH:mm:ssZ'); // Formats it to the exact ISO 8601 string you need
-        fecuotadepagocre = parseFloat(wtotaldefactura).toFixed(2);
-    }
- }
 //
    console.log(`🔍 [Paso 11-1 ] Tasa ITBMS Nota Credito : "${wtasaitbms}"...`);
    console.log(`🔍 [Paso 11-2 ] TOtal ITBMS Nota Credito : "${wtotalitbms}"...`);
