@@ -7114,6 +7114,8 @@ console.log("SOAP ENVIADO ",xmlenviar)
          }
      });
 
+     console.log("Soap Respuesta ",soapResponse);
+
      if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
      const bodyXml = await soapResponse.text();
 
