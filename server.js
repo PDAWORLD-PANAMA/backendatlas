@@ -6024,7 +6024,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
 
         const controller = new AbortController();
-        const soapTimeoutMs = Number(process.env.THEFACTORY_TIMEOUT_MS) || 120000;
+        const soapTimeoutMs = Number(process.env.THEFACTORY_TIMEOUT_MS) || 150000;
         const soapStartedAt = Date.now();
 
         // Timeout para conexión + descarga completa de la respuesta SOAP.
@@ -6422,14 +6422,14 @@ app.post('/api/ventas/facturas/anular/:nofactura', async (req, res) => {
         const htokenclave = (empresa.tokenclave || "").trim();
         const motivoAnulacion = (motivo || "Anulacion de factura").trim();
 
-let xmlanular   = `
+        let xmlanular = `
         <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:ser="http://schemas.datacontract.org/2004/07/Services.Model">
         <soapenv:Header/>
         <soapenv:Body>
            <tem:AnulacionDocumento>
               <tem:tokenEmpresa>${htokenempresa}</tem:tokenEmpresa>
               <tem:tokenPassword>${htokenclave}</tem:tokenPassword>
-              <tem:motivoAnulacion>Anulacion de Factura</tem:motivoAnulacion>
+              <tem:motivoAnulacion>${motivoAnulacion}</tem:motivoAnulacion>
               <tem:datosDocumento>
                  <ser:codigoSucursalEmisor>${hcodigosucursal}</ser:codigoSucursalEmisor>
                  <ser:numeroDocumentoFiscal>${nofacturaUpper}</ser:numeroDocumentoFiscal>
@@ -6442,39 +6442,56 @@ let xmlanular   = `
      </soapenv:Envelope>`;
 
         const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-        const soapResponse = await fetch(soapUrl, {
-            method: 'POST',
-            body: xmlanular,
-            headers: {
-                'User-Agent': 'NODEJS-FETCH',
-                'Content-Type': 'text/xml;charset=utf-8',
-                'SOAPAction': 'http://tempuri.org/IService/AnulacionDocumento'
-            }
-        });
+        
+        // ✅ CORRECCIÓN: AbortController para evitar que fetch se cuelgue indefinidamente
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => {
+            console.error("⏱️ [Paso 4.2] TIMEOUT: La petición de anulación a The Factory tardó más de 130 segundos y fue cancelada.");
+            controller.abort();
+        }, 150000); // 130 segundos de timeout
+
+        let soapResponse;
+        try {
+            soapResponse = await fetch(soapUrl, {
+                method: 'POST',
+                body: xmlanular,
+                headers: {
+                    'User-Agent': 'NODEJS-FETCH',
+                    'Content-Type': 'text/xml;charset=utf-8',
+                    'SOAPAction': 'http://tempuri.org/IService/AnulacionDocumento'
+                },
+                signal: controller.signal // ✅ Esto activa el timeout
+            });
+            clearTimeout(timeoutId); // Limpiar el timeout si la respuesta llega a tiempo
+        } catch (fetchError) {
+            clearTimeout(timeoutId);
+            console.error("❌ [Paso 4.3] Error de red o timeout en fetch de anulación:", fetchError.message);
+            throw new Error(`Fallo de conexión con The Factory durante la anulación: ${fetchError.message}`);
+        }
 
         if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
         
         const bodyXml = await soapResponse.text();
         
+        // ✅ Regex mejorado para manejar namespaces de XML (ej: <a:codigo>, <ns:codigo>)
         const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+            const regex = new RegExp(`<[^>]*:?${tag}>([\\s\\S]*?)</[^>]*:?${tag}>`, 'i');
             const match = xml.match(regex);
             return match ? match[1].trim() : "";
         };
 
-        const codigoHandle = extractTag(bodyXml, "codigo");
-        const msgHandle = extractTag(bodyXml, "mensaje");
+        const codigoHandle = extractTag(bodyXml, "codigo") || extractTag(bodyXml, "Codigo");
+        const msgHandle = extractTag(bodyXml, "mensaje") || extractTag(bodyXml, "Mensaje");
 
         // 5. VALIDAR RESPUESTA SOAP
-        if (codigoHandle === "200") {
+        if (codigoHandle === "200" || codigoHandle === 200) {
             // ÉXITO: Revertir inventario (SUMAR) y actualizar estado
             for (const det of detalles) {
                 if (det.codproducto) {
                     await Inventariosede.findOneAndUpdate(
                         { idinventario: det.codproducto },
-                        { $inc: { cantidispo: (det.cantidad || 0) }
-                     },
-                      { returnDocument: 'after' }  // 🔹 CAMBIO: Sumamos en lugar de restar
+                        { $inc: { cantidispo: (det.cantidad || 0) } },
+                        { returnDocument: 'after' }  // 🔹 CAMBIO: Sumamos en lugar de restar
                     );
                 }
             }
@@ -6484,28 +6501,32 @@ let xmlanular   = `
                 { $set: { estado: 'E' } }, 
                 { returnDocument: 'after' }
             );
-             await descontarFolioPAC();
+            
+            if (typeof descontarFolioPAC === 'function') {
+                await descontarFolioPAC();
+            }
+            
             return res.status(200).json({
                 success: true,
                 message: 'Factura anulada exitosamente.',
                 data: facturaActualizada
             });
         } else {
-             // ❌ FALLO SOAP: No tocar inventario, devolver error detallado
-                     const faultCode = extractTag(bodyXml, "faultcode") || extractTag(bodyXml, "Code");
-             const faultString = extractTag(bodyXml, "faultstring") || extractTag(bodyXml, "Reason") || extractTag(bodyXml, "Text");
+            // ❌ FALLO SOAP: No tocar inventario, devolver error detallado
+            const faultCode = extractTag(bodyXml, "faultcode") || extractTag(bodyXml, "Code") || 'SIN_CODIGO';
+            const faultString = extractTag(bodyXml, "faultstring") || extractTag(bodyXml, "Reason") || extractTag(bodyXml, "Text") || 'Sin mensaje de error';
 
-             const finalCode = codigoHandle || faultCode || 'SIN_CODIGO';
-             const finalMessage = msgHandle || faultString || 'Error desconocido. Revisa la consola de Node.js para ver el XML crudo.';
+            const finalCode = codigoHandle || faultCode || 'SIN_CODIGO';
+            const finalMessage = msgHandle || faultString || 'Error desconocido. Revisa la consola de Node.js para ver el XML crudo.';
 
-             console.error(`🔴 ERROR SOAP TheFactory [${finalCode}]: ${finalMessage}`);
+            console.error(`🔴 ERROR SOAP TheFactory [${finalCode}]: ${finalMessage}`);
 
-             return res.status(400).json({
-                 success: false,
-                 message: `Rechazada por TheFactory [${finalCode}]: ${finalMessage}`,
-                 data: null,
-                 rawXml: bodyXml // Enviamos el XML crudo al frontend (Kotlin) para debug
-             });
+            return res.status(400).json({
+                success: false,
+                message: `Rechazada por TheFactory [${finalCode}]: ${finalMessage}`,
+                data: null,
+                rawXml: bodyXml // Enviamos el XML crudo al frontend (Kotlin) para debug
+            });
         }
 
     } catch (error) {
@@ -7114,7 +7135,7 @@ console.log("SOAP ENVIADO ",xmlenviar)
      const timeoutId = setTimeout(() => {
          console.error("⏱️ [Paso 12.2] TIMEOUT: La petición a The Factory tardó más de 30 segundos y fue cancelada.");
          controller.abort();
-     }, 30000); // 30 segundos de timeout
+     }, 150000); // 30 segundos de timeout
 
      let soapResponse;
      try {
@@ -7349,45 +7370,49 @@ app.post('/api/ventas/notasdebito/enviar-Thefactory/:nofactura', async (req, res
         const { tipoNota, motivo, detalles, montoTotal } = req.body;
         const nofacturaUpper = nofactura;
 
-       // 1. OBTENER FACTURA ORIGINAL Y VALIDAR
-       console.log(`🔍 [Paso 1] Buscando Factura Original Nota Debito: "${nofactura}"...`);
-const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
-if (!factura) return res.status(404).json({ success: false, message: 'Factura original no encontrada' });
-if (factura.estado === 'E' || factura.estado === 'Anulada') {
-    return res.status(400).json({ success: false, message: 'No se puede aplicar ND a una factura anulada' });
-}
-console.log(`🔍 [Paso 1] Factura Original Encontrado Para NotaDebito  : "${nofactura}"...`);
-const detallesFactura = await FacturaDetalle.find({ nofactura: nofacturaUpper });
-if (!detallesFactura || detallesFactura.length === 0) {
-    return res.status(400).json({ success: false, message: 'La factura no tiene detalles' });
-}
-console.log(`🔍 [Paso 2] Factura Detalle encontrado: "${nofactura}"...`);
-// ✅ OBTENER EMPRESA Y GENERAR NÚMERO SECUENCIAL
-const empresa = await EmpresaConfig.findOne({});
-if (!empresa) return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
+        // 1. OBTENER FACTURA ORIGINAL Y VALIDAR
+        console.log(`🔍 [Paso 1] Buscando Factura Original Nota Debito: "${nofactura}"...`);
+        const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
+        if (!factura) return res.status(404).json({ success: false, message: 'Factura original no encontrada' });
+        if (factura.estado === 'E' || factura.estado === 'Anulada') {
+            return res.status(400).json({ success: false, message: 'No se puede aplicar ND a una factura anulada' });
+        }
+        console.log(`🔍 [Paso 1] Factura Original Encontrado Para NotaDebito  : "${nofactura}"...`);
+        
+        const detallesFactura = await FacturaDetalle.find({ nofactura: nofacturaUpper });
+        if (!detallesFactura || detallesFactura.length === 0) {
+            return res.status(400).json({ success: false, message: 'La factura no tiene detalles' });
+        }
+        console.log(`🔍 [Paso 2] Factura Detalle encontrado: "${nofactura}"...`);
+        
+        // ✅ OBTENER EMPRESA Y GENERAR NÚMERO SECUENCIAL
+        const empresa = await EmpresaConfig.findOne({});
+        if (!empresa) return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
 
-const countND = parseInt(empresa.countnotadebito) || 0;
-const nodebito = String(countND).padStart(10, '0');  // ✅ 10 dígitos
-console.log(`🔍 [Paso 3] Buscando Empresa Original contador Nota Credito : "${nodebito }"...`);
-// ✅ INCREMENTAR CONTADOR INMEDIATAMENTE
-await EmpresaConfig.findByIdAndUpdate(empresa._id, {
-    $set: { countnotadebito: String(countND + 1) }
-});
+        const countND = parseInt(empresa.countnotadebito) || 0;
+        const nodebito = String(countND).padStart(10, '0');  // ✅ 10 dígitos
+        console.log(`🔍 [Paso 3] Buscando Empresa Original contador Nota Debito : "${nodebito}"...`);
+        
+        // ✅ INCREMENTAR CONTADOR INMEDIATAMENTE
+        await EmpresaConfig.findByIdAndUpdate(empresa._id, {
+            $set: { countnotadebito: String(countND + 1) }
+        });
 
-const tablaUbicacion = await Ubicacion.find({});
-const today = new Date().toISOString().slice(0, 10);
-// 2. GENERAR FECHAS
-var fechasistema = formatLocalYmd(new Date());
-const fechaEmisiontmp = getPanamaISODate(factura.fechaEmision || new Date());
-const fechaSalidatmp = getPanamaISODate(factura.fechaSalida || new Date());
-console.log("🔍 DEBUG FECHA EMISION:", fechaEmisiontmp);
-console.log("🔍 DEBUG FECHA SALIDA:", fechaSalidatmp);
-//
-const regexPanamaDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00$/;
-if (!regexPanamaDate.test(fechaEmisiontmp)) {
-    console.error("❌ EL FORMATO DE FECHA ES INCORRECTO:", fechaEmisiontmp);
-}
-const fetipodocumento = tipoNota === "1" ? "05" : "07";
+        const tablaUbicacion = await Ubicacion.find({});
+        const today = new Date().toISOString().slice(0, 10);
+        
+        // 2. GENERAR FECHAS
+        var fechasistema = formatLocalYmd(new Date());
+        const fechaEmisiontmp = getPanamaISODate(factura.fechaEmision || new Date());
+        const fechaSalidatmp = getPanamaISODate(factura.fechaSalida || new Date());
+        console.log("🔍 DEBUG FECHA EMISION:", fechaEmisiontmp);
+        console.log("🔍 DEBUG FECHA SALIDA:", fechaSalidatmp);
+        
+        const regexPanamaDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00$/;
+        if (!regexPanamaDate.test(fechaEmisiontmp)) {
+            console.error("❌ EL FORMATO DE FECHA ES INCORRECTO:", fechaEmisiontmp);
+        }
+        const fetipodocumento = tipoNota === "1" ? "05" : "07";
 
         // 3. CREAR REGISTROS EN BD - NOTA DEBITO HEAD
         const detalledebitoJson = JSON.stringify(
@@ -7404,11 +7429,13 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         const totalND = tipoNota === "2"
             ? (montoTotal || 0)
             : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0)), 0);
-console.log("🔍 TotalND:", totalND);
+        console.log("🔍 TotalND:", totalND);
+        
         const impuestoND = tipoNota === "2"
             ? ((montoTotal || 0) - ((montoTotal || 0) / 1.07))
             : (detalles || []).reduce((sum, d) => sum + ((d.cantidad || 0) * (d.precio || 0) * 0.07), 0);
-console.log("🔍 Impuesto ND :", impuestoND);
+        console.log("🔍 Impuesto ND :", impuestoND);
+        
         const nuevaNDHead = await NotaDebitoHead.create({
             nodebito: nodebito,
             nofactura: nofacturaUpper,
@@ -7728,41 +7755,68 @@ console.log("🔍 Impuesto ND :", impuestoND);
         let xmltotcierre = `\n</ser:totalesSubTotales></tem:documento></tem:Enviar></soapenv:Body></soapenv:Envelope>`;
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
-        // 7. EJECUTAR LLAMADA SOAP
+        // ========================================================================
+        // 7. EJECUTAR LLAMADA SOAP CON TIMEOUT (CRÍTICO PARA EVITAR QUE SE CUELGUE)
+        // ========================================================================
         let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-        const soapResponse = await fetch(soapUrl, {
-            method: 'POST',
-            body: xmlenviar,
-            headers: {
-                'User-Agent': 'NODEJS-FETCH',
-                'Content-Type': 'text/xml;charset=utf-8',
-                'SOAPAction': 'http://tempuri.org/IService/Enviar'
-            }
-        });
+        
+        // ✅ CORRECCIÓN: AbortController para evitar que fetch se cuelgue indefinidamente
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => {
+            console.error("⏱️ [Paso 12.2] TIMEOUT: La petición a The Factory tardó más de 130 segundos y fue cancelada.");
+            controller.abort();
+        }, 150000); // 130 segundos de timeout
 
-        if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
+        let soapResponse;
+        try {
+            soapResponse = await fetch(soapUrl, {
+                method: 'POST',
+                body: xmlenviar,
+                headers: {
+                    'User-Agent': 'NODEJS-FETCH',
+                    'Content-Type': 'text/xml;charset=utf-8',
+                    'SOAPAction': 'http://tempuri.org/IService/Enviar'
+                },
+                signal: controller.signal // ✅ Esto activa el timeout
+            });
+            clearTimeout(timeoutId); // Limpiar el timeout si la respuesta llega a tiempo
+        } catch (fetchError) {
+            clearTimeout(timeoutId);
+            console.error("❌ [Paso 12.3] Error de red o timeout en fetch:", fetchError.message);
+            throw new Error(`Fallo de conexión con The Factory: ${fetchError.message}`);
+        }
+
+        if (!soapResponse.ok) {
+            const errorText = await soapResponse.text();
+            console.error("❌ [Paso 13.1] HTTP Error. Body:", errorText);
+            throw new Error(`SOAP HTTP failed with status ${soapResponse.status}: ${errorText}`);
+        }
+        
         const bodyXml = await soapResponse.text();
+        console.log("✅ [Paso 14] XML de respuesta obtenido. Longitud:", bodyXml.length);
 
+        // ✅ Regex más robusto para manejar namespaces de XML (ej: <a:codigo>, <ns:codigo>)
         const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+            const regex = new RegExp(`<[^>]*:?${tag}>([\\s\\S]*?)</[^>]*:?${tag}>`, 'i');
             const match = xml.match(regex);
             return match ? match[1].trim() : "";
         };
 
         const resultadoSOAP = {
-            cufeHandle: extractTag(bodyXml, "cufe"),
-            qrHandle: extractTag(bodyXml, "qr").replace(/amp;/g, ''),
-            codigoHandle: extractTag(bodyXml, "codigo"),
-            msgHandle: extractTag(bodyXml, "mensaje"),
+            cufeHandle: extractTag(bodyXml, "cufe") || extractTag(bodyXml, "CUFE"),
+            qrHandle: (extractTag(bodyXml, "qr") || "").replace(/amp;/g, ''),
+            codigoHandle: extractTag(bodyXml, "codigo") || extractTag(bodyXml, "Codigo"),
+            msgHandle: extractTag(bodyXml, "mensaje") || extractTag(bodyXml, "Mensaje"),
             fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
             protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
         };
-console.log("Resultado de la ND the THEFACTORY ");
-     console.log("CuFE Creado ND ", resultadoSOAP.cufeHandle);
-     console.log("Codigo Handle ",resultadoSOAP.codigoHandle);   
+
+        console.log("Resultado de la ND the THEFACTORY ");
+        console.log("CuFE Creado ND ", resultadoSOAP.cufeHandle);
+        console.log("Codigo Handle ", resultadoSOAP.codigoHandle);   
 
         // 8. VALIDAR, ACTUALIZAR BD Y RESPONDER
-        if (resultadoSOAP.codigoHandle === "200") {
+        if (resultadoSOAP.codigoHandle === "200" || resultadoSOAP.codigoHandle === 200) {
             // ✅ SUMAR CANTIDAD AL INVENTARIO (solo para ND por cantidades)
             if (tipoNota === "1" && detalles && detalles.length > 0) {
                 for (const det of detalles) {
@@ -7770,7 +7824,7 @@ console.log("Resultado de la ND the THEFACTORY ");
                         await Inventariosede.findOneAndUpdate(
                             { idinventario: det.codproducto },
                             { $inc: { cantidispo: Math.abs(det.cantidad || 0) } },
-                             { returnDocument: 'after' } 
+                            { returnDocument: 'after' } 
                         );
                     }
                 }
@@ -7796,7 +7850,9 @@ console.log("Resultado de la ND the THEFACTORY ");
             });
 
             // ✅ DESCONTAR FOLIO PAC
-            await descontarFolioPAC();
+            if (typeof descontarFolioPAC === 'function') {
+                await descontarFolioPAC();
+            }
 
             return res.status(200).json({
                 success: true,
@@ -7804,13 +7860,24 @@ console.log("Resultado de la ND the THEFACTORY ");
                 data: ndActualizada
             });
         } else {
+            console.warn("⚠️ [Paso 16] La Nota de Débito fue rechazada por The Factory.");
             await NotaDebitoHead.findByIdAndUpdate(nuevaNDHead._id, { $set: { estado: 'Rechazada' } });
-           // And for Nota de Débito endpoint, same fix:
-return res.status(400).json({
-    success: false,
-    message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,
-    data: null
-});
+            
+            // ✅ CORRECCIÓN: 'faultCode' no estaba definido, lo agregamos para evitar ReferenceError
+            const faultCode = extractTag(bodyXml, "faultcode") || extractTag(bodyXml, "Code") || 'SIN_CODIGO_FAULT';
+            const faultString = extractTag(bodyXml, "faultstring") || extractTag(bodyXml, "Reason") || extractTag(bodyXml, "Text") || 'Sin mensaje de error';
+
+            const finalCode = resultadoSOAP.codigoHandle || faultCode || 'SIN_CODIGO';
+            const finalMessage = resultadoSOAP.msgHandle || faultString || 'Error desconocido. Revisa la consola de Node.js para ver el XML crudo.';
+
+            console.error(`🔴 ERROR SOAP TheFactory [${finalCode}]: ${finalMessage}`);
+            console.error("XML de respuesta completo de TheFactory:", bodyXml); // Vital para depurar
+
+            return res.status(400).json({
+                success: false,
+                message: `Rechazada por TheFactory [${finalCode}]: ${finalMessage}`,
+                data: null
+            });
         }
     } catch (error) {
         console.error('❌ Error enviar-Thefactory NotaDebito:', error);
